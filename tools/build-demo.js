@@ -4,6 +4,7 @@
 const fs = require('fs'); const path = require('path');
 const R = f => fs.readFileSync(path.join(__dirname, '..', 'src', f), 'utf8');
 const font = 'data:font/woff2;base64,' + fs.readFileSync(path.join(__dirname, '..', 'src/renderer/vendor/jakarta.woff2')).toString('base64');
+const logoUri = 'data:image/png;base64,' + fs.readFileSync(path.join(__dirname, '..', 'src/renderer/assets/logo.png')).toString('base64');
 const safe = s => s.replace(/<\/script/gi, '<\\/script');
 const out = process.argv[2] || path.join(__dirname, '..', 'dist', 'demo.html');
 
@@ -41,14 +42,14 @@ const shim = `
   };
 })();`;
 const wrap = (n, code) => `__def(${JSON.stringify(n)}, function(module, exports, require){\n${code}\n});`;
-let html = R('renderer/index.html')
+let html = R('renderer/index.html').split('assets/logo.png').join(logoUri)
   .replace(/<meta http-equiv="Content-Security-Policy"[^>]*>/, '')
   .replace('<link rel="stylesheet" href="styles.css">', `<style>${R('renderer/styles.css').replace('vendor/jakarta.woff2', font)}</style>`)
+  .replace(/<body([^>]*)>/, `<body$1><div style="background:#fd7c1a;color:#fff;text-align:center;font:600 12px Jakarta,sans-serif;padding:4px 8px">DEMO en navegador — los datos se guardan solo en esta página. La cámara, la licencia y el .exe real funcionan solo en la app instalada.</div>`)
   .replace(/<script src="vendor\/zxing.min.js"><\/script>\s*<script src="app.js"><\/script>\s*<script src="admin.js"><\/script>/, () =>
-    `<div style="position:fixed;top:0;left:0;right:0;background:#ffb020;color:#000;text-align:center;font:600 12px sans-serif;padding:2px;z-index:200">DEMO en navegador — los datos se guardan solo en esta página. La cámara, la licencia y el .exe real funcionan solo en la app instalada.</div>
-<script>${safe(shim)}${safe(wrap('db', R('db.js')))}${safe(wrap('api', R('api.js')))}__boot();</script>
+    `<script>${safe(shim)}${safe(wrap('db', R('db.js')))}${safe(wrap('api', R('api.js')))}__boot();</script>
 <script>${safe(fs.readFileSync(path.join(__dirname, '..', 'src/renderer/vendor/zxing.min.js'), 'utf8'))}</script>
-<script>${safe(R('renderer/app.js'))}</script>
+<script>${safe(R('renderer/app.js').split('assets/logo.png').join(logoUri))}</script>
 <script>${safe(R('renderer/admin.js'))}</script>`);
 fs.mkdirSync(path.dirname(out), { recursive: true });
 fs.writeFileSync(out, html);

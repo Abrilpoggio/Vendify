@@ -59,16 +59,14 @@ const confirmModal = (title, text, ok = 'Confirmar') => new Promise(res => {
 });
 
 /* ===== Estado ===== */
-const S = { products: [], cart: [], admin: false, adminTab: 'stats' };
-
-const LOGO = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" aria-label="Vendify"><rect width="64" height="64" rx="16" fill="#6a47f5"/><path d="M17 21 L32 46" fill="none" stroke="#fff" stroke-width="8" stroke-linecap="round"/><path d="M32 46 L47 21" fill="none" stroke="#19D3A2" stroke-width="8" stroke-linecap="round"/><circle cx="47" cy="17" r="6" fill="#FF6A3D" stroke="#6a47f5" stroke-width="3"/></svg>';
+const S = { products: [], cart: [], view: 'pos', adminTab: 'stats' };
 
 /* ===== Licencia ===== */
 async function boot() {
   const st = await call('license:status');
   if (st.activated) return startApp();
   const box = $('#license'); box.classList.remove('hidden');
-  box.innerHTML = `<div class="box"><div class="logo">${LOGO}<span class="wm">vend<b>ify</b></span></div><h2 style="margin:18px 0 0">Activar el programa</h2>
+  box.innerHTML = `<div class="box"><img src="assets/logo.png" alt="Vendify" class="biglogo"><h2 style="margin:6px 0 0">Activar el programa</h2>
     <p>Pasale este <b>ID de Máquina</b> a tu proveedor para recibir la clave de activación:</p>
     <div class="mid">${esc(st.machineId)}</div>
     <input id="licKey" placeholder="XXXX-XXXX-XXXX-XXXX" autocomplete="off" maxlength="19" autofocus>
@@ -93,9 +91,9 @@ async function startApp() {
 async function loadProducts() { S.products = await call('products:list'); renderQuick(); }
 
 /* ===== Tema ===== */
-const THEMES = ['theme-vendify', 'theme-light', 'theme-contrast'];
-function applyTheme(t) { document.body.classList.remove(...THEMES); document.body.classList.add(t); localStorage.setItem('theme3', t); if (S.admin) renderAdmin(); }
-applyTheme(THEMES.includes(localStorage.getItem('theme3')) ? localStorage.getItem('theme3') : 'theme-vendify');
+const THEMES = ['theme-vendify', 'theme-dark', 'theme-contrast'];
+function applyTheme(t) { document.body.classList.remove(...THEMES); document.body.classList.add(t); localStorage.setItem('theme5', t); if (S.view !== 'pos') renderAdmin(); }
+applyTheme(THEMES.includes(localStorage.getItem('theme5')) ? localStorage.getItem('theme5') : 'theme-vendify');
 $('#btnTheme').addEventListener('click', () => { const cur = THEMES.findIndex(t => document.body.classList.contains(t)); applyTheme(THEMES[(cur + 1) % THEMES.length]); });
 
 /* ===== Emojis y confetti (tema divertido) ===== */
@@ -106,7 +104,7 @@ const emojiFor = p => { const t = norm(p.name + ' ' + p.category); const e = EMO
 function confetti() {
   if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
   const c = document.createElement('canvas'); c.id = 'confetti'; c.width = innerWidth; c.height = innerHeight; document.body.appendChild(c);
-  const g = c.getContext('2d'); const cols = ['#6d4aff', '#9d86ff', '#19d3a2', '#ff6a3d', '#ffffff'];
+  const g = c.getContext('2d'); const cols = ['#13254e', '#fd7c1a', '#8db4f0', '#ffb066', '#3f6fd8'];
   const ps = Array.from({ length: 110 }, () => ({ x: innerWidth * (0.3 + Math.random() * 0.4), y: innerHeight * 0.55, vx: (Math.random() - .5) * 16, vy: -8 - Math.random() * 13, s: 6 + Math.random() * 8, r: Math.random() * 6, vr: (Math.random() - .5) * .4, c: cols[Math.floor(Math.random() * cols.length)] }));
   let f = 0;
   (function tick() {
@@ -320,24 +318,15 @@ $('#btnClose').addEventListener('click', async () => {
   });
 });
 
-/* ===== Admin: acceso ===== */
-$('#btnAdmin').addEventListener('click', async () => {
-  if (S.admin) return setAdmin(false);
-  if (modalOpen()) return;
-  const r = await promptModal({ title: '🔒 Modo Admin', fields: [{ name: 'pin', label: 'PIN', type: 'password', big: true, required: true }], ok: 'Entrar' });
-  if (!r) return;
-  const a = await call('admin:login', r.pin);
-  if (a.ok) setAdmin(true); else { beep(200, .3); toast('PIN incorrecto', 'err'); }
-});
-async function setAdmin(on) {
-  S.admin = on; if (!on) await call('admin:lock');
-  $('#posView').classList.toggle('hidden', on); $('#adminView').classList.toggle('hidden', !on);
-  $('#btnAdmin').textContent = on ? '🔓 Salir de Admin' : '🔒 Modo Admin';
-  $('#btnClose').classList.toggle('hidden', on);
+/* ===== Navegación (un solo usuario: el dueño del kiosco) ===== */
+async function showView(v) {
+  S.view = v;
+  $$('#mainNav button').forEach(b => b.classList.toggle('active', b.dataset.view === v));
+  $('#posView').classList.toggle('hidden', v !== 'pos'); $('#adminView').classList.toggle('hidden', v === 'pos');
   await loadProducts();
-  if (on) { S.adminTab = 'stats'; renderAdmin(); } else { renderResults(); $('#search').focus(); }
+  if (v === 'pos') { renderResults(); $('#search').focus(); } else { S.adminTab = v; renderAdmin(); }
 }
-$('#adminTabs').addEventListener('click', e => { const b = e.target.closest('[data-tab]'); if (b) { S.adminTab = b.dataset.tab; renderAdmin(); } });
+$('#mainNav').addEventListener('click', e => { const b = e.target.closest('[data-view]'); if (b && !modalOpen()) showView(b.dataset.view); });
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && modalOpen()) modalStack[modalStack.length - 1].close(); });
 document.addEventListener('keydown', e => {
   if (e.key === 'Enter' && modalOpen()) { /* los formularios/botones enfocados manejan Enter */ }

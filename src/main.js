@@ -32,13 +32,12 @@ function createLicense() {
 
 function createWindow() {
   win = new BrowserWindow({
-    width: 1366, height: 820, minWidth: 1024, minHeight: 650, backgroundColor: '#0f1115',
+    width: 1366, height: 820, minWidth: 1024, minHeight: 650, backgroundColor: '#f4f7ff',
     title: 'Vendify', icon: path.join(__dirname, 'assets', 'icon.png'), autoHideMenuBar: true,
     webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false, sandbox: true },
   });
   win.loadFile(path.join(__dirname, 'renderer', 'index.html'));
   win.on('closed', () => { win = null; });
-  win.webContents.on('did-start-loading', () => { try { api.handle('admin:lock'); } catch (e) {} }); // recargar = salir de admin
 }
 
 app.whenReady().then(() => {

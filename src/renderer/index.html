@@ -10,12 +10,19 @@
 <div id="license" class="hidden"></div>
 <div id="app" class="hidden">
   <header>
-    <div class="brand"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" aria-label="Vendify"><rect width="64" height="64" rx="16" fill="#6a47f5"/><path d="M17 21 L32 46" fill="none" stroke="#fff" stroke-width="8" stroke-linecap="round"/><path d="M32 46 L47 21" fill="none" stroke="#19D3A2" stroke-width="8" stroke-linecap="round"/><circle cx="47" cy="17" r="6" fill="#FF6A3D" stroke="#6a47f5" stroke-width="3"/></svg><span class="wm">vend<b>ify</b></span><span class="shop" id="shopName"></span></div>
-    <div class="clock" id="clock"></div>
+    <div class="brand"><img src="assets/logo.png" alt="Vendify"><span class="shop" id="shopName"></span></div>
+    <nav id="mainNav">
+      <button data-view="pos" class="active">🛒 Caja</button>
+      <button data-view="products">📦 Productos</button>
+      <button data-view="stats">📊 Estadísticas</button>
+      <button data-view="sales">🧾 Ventas</button>
+      <button data-view="closures">🗂 Cierres</button>
+      <button data-view="settings">⚙️ Ajustes</button>
+    </nav>
     <div class="spacer"></div>
-    <button class="btn" id="btnTheme" title="Cambiar tema">🌓 Tema</button>
-    <button class="btn warn" id="btnClose">🧾 Cerrar Caja / Fin de Turno</button>
-    <button class="btn" id="btnAdmin">🔒 Modo Admin</button>
+    <div class="clock" id="clock"></div>
+    <button class="btn" id="btnTheme" title="Cambiar tema">🌓</button>
+    <button class="btn accent" id="btnClose">🧾 Cerrar caja</button>
   </header>
 
   <main id="posView">
@@ -42,13 +49,6 @@
   </main>
 
   <main id="adminView" class="hidden">
-    <nav class="tabs" id="adminTabs">
-      <button data-tab="stats" class="active">📊 Estadísticas</button>
-      <button data-tab="products">📦 Productos y Stock</button>
-      <button data-tab="sales">🧾 Historial de ventas</button>
-      <button data-tab="closures">🗂 Cierres de caja</button>
-      <button data-tab="settings">⚙️ Configuración</button>
-    </nav>
     <div id="adminBody"></div>
   </main>
 </div>

@@ -1,16 +1,13 @@
 'use strict';
-// Reglas de negocio. El cajero solo puede vender y cerrar caja; todo lo demás exige PIN de admin.
-const crypto = require('crypto');
-const { hashPin } = require('./db');
+// Reglas de negocio. Un único usuario (el dueño del kiosco): sin modo admin ni PIN.
 
 const METHODS = ['cash', 'mp', 'card'];
 const num = (v, def = 0) => { const n = Number(String(v).replace(',', '.')); return Number.isFinite(n) ? n : def; };
 const money = n => Math.round(n * 100) / 100;
 
 function createApi(store, license) {
-  let admin = false;
   const d = () => store.data;
-  const need = () => { if (!admin) throw new Error('Requiere modo Admin'); };
+  const need = () => {};
 
   function shiftSales() {
     const since = d().lastClosureAt || '';
@@ -29,13 +26,8 @@ function createApi(store, license) {
     'license:activate'(key) { return { ok: license.activate(key) }; },
 
     // ---- público (cajero)
-    'config:get'() { return { shopName: d().settings.shopName, admin }; },
-    'products:list'() {
-      return d().products.filter(p => p.active).map(p => {
-        if (admin) return p;
-        const { cost, ...rest } = p; return rest;
-      });
-    },
+    'config:get'() { return { shopName: d().settings.shopName }; },
+    'products:list'() { return d().products.filter(p => p.active); },
     'sale:create'({ items, method, paid }) {
       if (!METHODS.includes(method)) throw new Error('Medio de pago inválido');
       if (!Array.isArray(items) || !items.length) throw new Error('El ticket está vacío');
@@ -84,14 +76,7 @@ function createApi(store, license) {
       return c;
     },
 
-    // ---- admin
-    'admin:login'(pin) {
-      const s = d().settings;
-      const ok = hashPin(String(pin), s.pinSalt) === s.pinHash;
-      if (ok) admin = true;
-      return { ok };
-    },
-    'admin:lock'() { admin = false; return { ok: true }; },
+    // ---- gestión
     'products:save'(p) {
       need();
       const name = String(p.name || '').trim(); if (!name) throw new Error('Falta el nombre');
@@ -134,15 +119,10 @@ function createApi(store, license) {
     'sales:list'() { need(); return d().sales; },
     'closures:list'() { need(); return d().closures; },
     'settings:get'() { need(); const { shopName, defaultFloat } = d().settings; return { shopName, defaultFloat }; },
-    'settings:save'({ shopName, defaultFloat, currentPin, newPin }) {
-      need(); const s = d().settings;
+    'settings:save'({ shopName, defaultFloat }) {
+      const s = d().settings;
       if (shopName != null) s.shopName = String(shopName).trim().slice(0, 40) || 'Mi Kiosco';
       if (defaultFloat != null) s.defaultFloat = Math.max(0, num(defaultFloat));
-      if (newPin) {
-        if (!/^\d{4,8}$/.test(String(newPin))) throw new Error('El PIN debe tener de 4 a 8 números');
-        if (hashPin(String(currentPin), s.pinSalt) !== s.pinHash) throw new Error('PIN actual incorrecto');
-        s.pinSalt = crypto.randomBytes(8).toString('hex'); s.pinHash = hashPin(String(newPin), s.pinSalt);
-      }
       store.save(); return { ok: true };
     },
     'data:clearDemo'() { // borra ventas/cierres de prueba, conserva productos

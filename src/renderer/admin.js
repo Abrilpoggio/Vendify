@@ -1,5 +1,5 @@
 'use strict';
-/* ===== Panel Admin (se carga después de app.js y comparte su ámbito global) ===== */
+/* ===== Secciones de gestión (se cargan después de app.js y comparten su ámbito global) ===== */
 const cssv = n => getComputedStyle(document.body).getPropertyValue(n).trim();
 const csvCell = v => { const s = String(v ?? ''); return /[;"\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
 async function exportCsv(name, rows) {
@@ -9,7 +9,6 @@ async function exportCsv(name, rows) {
 const saleProfit = s => s.items.reduce((a, i) => a + i.qty * (i.price - i.cost), 0);
 
 function renderAdmin() {
-  $$('#adminTabs button').forEach(b => b.classList.toggle('active', b.dataset.tab === S.adminTab));
   ({ stats: tabStats, products: tabProducts, sales: tabSales, closures: tabClosures, settings: tabSettings })[S.adminTab]();
 }
 
@@ -184,16 +183,13 @@ async function tabSettings() {
   $('#adminBody').innerHTML = `<div class="panels"><div class="panel"><h3>Negocio</h3><form id="sf">
     <label class="f">Nombre del kiosco</label><input type="text" name="shopName" value="${esc(s.shopName)}" style="width:100%">
     <label class="f">Fondo de caja sugerido ($)</label><input type="number" step="any" min="0" name="defaultFloat" value="${s.defaultFloat}" style="width:100%">
-    <h3 style="margin-top:20px">Cambiar PIN de Admin</h3>
-    <label class="f">PIN actual</label><input type="password" name="currentPin" inputmode="numeric" style="width:100%">
-    <label class="f">PIN nuevo (4 a 8 números)</label><input type="password" name="newPin" inputmode="numeric" style="width:100%">
     <div class="row"><button class="btn primary">Guardar cambios</button></div></form></div>
   <div class="panel"><h3>Datos y licencia</h3><p>ID de máquina: <b>${esc(lic.machineId)}</b> — ✔ Activado</p>
     <p style="color:var(--muted)">Los datos de prueba (ventas de ejemplo) sirven para probar las estadísticas. Cuando empieces a usar el sistema de verdad, borralos. Los productos se conservan.</p>
     <button class="btn danger" id="clrDemo">🧹 Borrar ventas y cierres de prueba</button></div></div>`;
   $('#sf').addEventListener('submit', async e => {
     e.preventDefault(); const o = Object.fromEntries(new FormData(e.target));
-    try { await call('settings:save', o); $('#shopName').textContent = o.shopName; toast('Configuración guardada', 'ok'); e.target.currentPin.value = e.target.newPin.value = ''; } catch (er) { toast(er.message, 'err', 4000); }
+    try { await call('settings:save', o); $('#shopName').textContent = o.shopName; toast('Configuración guardada', 'ok'); } catch (er) { toast(er.message, 'err', 4000); }
   });
   $('#clrDemo').addEventListener('click', async () => { if (await confirmModal('Borrar datos de prueba', 'Se eliminarán las ventas de ejemplo. Los productos NO se borran.', 'Borrar')) { await call('data:clearDemo'); toast('Datos de prueba eliminados', 'ok'); } });
 }

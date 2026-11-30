@@ -2,9 +2,6 @@
 // Almacenamiento local persistente en un archivo JSON (escritura atómica + respaldo).
 const fs = require('fs');
 const path = require('path');
-const crypto = require('crypto');
-
-const hashPin = (pin, salt) => crypto.createHash('sha256').update(salt + ':' + pin).digest('hex');
 
 // [código, nombre, categoría, costo, precio, stock, mínimo, rápido, pedirPrecio]
 const SEED = [
@@ -87,10 +84,9 @@ function seedDemoSales(data, now = new Date()) {
 }
 
 function freshData() {
-  const salt = crypto.randomBytes(8).toString('hex');
   const data = {
     version: 1,
-    settings: { shopName: 'Mi Kiosco', pinSalt: salt, pinHash: hashPin('1234', salt), defaultFloat: 5000 },
+    settings: { shopName: 'Mi Kiosco', defaultFloat: 5000 },
     products: [], sales: [], closures: [],
     seq: { product: 1, sale: 1, closure: 1 },
     lastClosureAt: null,
@@ -111,8 +107,19 @@ class Store {
   }
   _load() {
     for (const f of [this.file, this.file + '.bak']) {
-      try { if (fs.existsSync(f)) return JSON.parse(fs.readFileSync(f, 'utf8')); }
-      catch (e) { console.error('No se pudo leer', f, e.message); }
+      try {
+        if (fs.existsSync(f)) {
+          const d = JSON.parse(fs.readFileSync(f, 'utf8'));
+          // Si solo hay ventas demo viejas y ninguna de hoy, regenerar las ventas demo para hoy
+          const today = new Date().toISOString().slice(0, 10);
+          if (d.sales && d.sales.some(s => s.demo) && !d.sales.some(s => !s.demo) && !d.sales.some(s => s.date.slice(0, 10) === today)) {
+            d.sales = []; seedDemoSales(d);
+            const startToday = new Date(); startToday.setHours(0, 0, 0, 0);
+            d.lastClosureAt = new Date(startToday.getTime() - 1000).toISOString();
+          }
+          return d;
+        }
+      } catch (e) { console.error('No se pudo leer', f, e.message); }
     }
     const d = freshData(); this.data = d; this.save(); return d;
   }
@@ -124,4 +131,4 @@ class Store {
   }
 }
 
-module.exports = { Store, hashPin, freshData };
+module.exports = { Store, freshData };
