@@ -15,6 +15,7 @@
     "dist": "node tools/gen-secret.js --if-missing && electron-builder --win nsis --x64"
   },
   "dependencies": {
+    "@undecaf/zbar-wasm": "^0.11.0",
     "@zxing/library": "^0.21.3"
   },
   "devDependencies": {

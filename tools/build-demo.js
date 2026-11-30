@@ -46,8 +46,9 @@ let html = R('renderer/index.html').split('assets/logo.png').join(logoUri)
   .replace(/<meta http-equiv="Content-Security-Policy"[^>]*>/, '')
   .replace('<link rel="stylesheet" href="styles.css">', `<style>${R('renderer/styles.css').replace('vendor/jakarta.woff2', font)}</style>`)
   .replace(/<body([^>]*)>/, `<body$1><div style="background:#fd7c1a;color:#fff;text-align:center;font:600 12px Jakarta,sans-serif;padding:4px 8px">DEMO en navegador — los datos se guardan solo en esta página. La cámara, la licencia y el .exe real funcionan solo en la app instalada.</div>`)
-  .replace(/<script src="vendor\/zxing.min.js"><\/script>\s*<script src="app.js"><\/script>\s*<script src="admin.js"><\/script>/, () =>
+  .replace(/<script src="vendor\/zbar\.min\.js"><\/script>\s*<script src="vendor\/zxing\.min\.js"><\/script>\s*<script src="app\.js"><\/script>\s*<script src="admin\.js"><\/script>/, () =>
     `<script>${safe(shim)}${safe(wrap('db', R('db.js')))}${safe(wrap('api', R('api.js')))}__boot();</script>
+<script>${safe(fs.readFileSync(path.join(__dirname, '..', 'src/renderer/vendor/zbar.min.js'), 'utf8'))}</script>
 <script>${safe(fs.readFileSync(path.join(__dirname, '..', 'src/renderer/vendor/zxing.min.js'), 'utf8'))}</script>
 <script>${safe(R('renderer/app.js').split('assets/logo.png').join(logoUri))}</script>
 <script>${safe(R('renderer/admin.js'))}</script>`);

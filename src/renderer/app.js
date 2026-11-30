@@ -268,26 +268,139 @@ async function finishSale(method, paid, m) {
 }
 $$('.pay-btn').forEach(b => b.addEventListener('click', () => pay(b.dataset.pay)));
 
-/* ===== Cámara (QR + códigos de barras) ===== */
+/* ===== Cámara (QR + códigos de barras: ZBar WASM + BarcodeDetector + contraste adaptativo) ===== */
+let zbarScannerPromise = null;
+async function getZbarScanner() {
+  if (!window.zbarWasm) return null;
+  if (!zbarScannerPromise) {
+    zbarScannerPromise = window.zbarWasm.getDefaultScanner().then(sc => {
+      const { ZBarSymbolType: S, ZBarConfigType: C } = window.zbarWasm;
+      // Desactivar I25 (da falsos positivos en bordes con sombras) y priorizar EAN/UPC/Code128/Code39/QR
+      sc.setConfig(S.ZBAR_I25, C.ZBAR_CFG_ENABLE, 0);
+      sc.setConfig(S.ZBAR_CODABAR, C.ZBAR_CFG_ENABLE, 0);
+      return sc;
+    }).catch(() => null);
+  }
+  return zbarScannerPromise;
+}
+
+async function decodeCanvasOrVideo(source, workCanvas, filters = ['none', 'contrast(2.6) brightness(1.06) grayscale(1)']) {
+  const sw = source.videoWidth || source.naturalWidth || source.width;
+  const sh = source.videoHeight || source.naturalHeight || source.height;
+  if (!sw || !sh) return null;
+
+  // 1) BarcodeDetector nativo de Chromium/Edge/Windows si existe
+  if ('BarcodeDetector' in window) {
+    try {
+      window._bd = window._bd || new BarcodeDetector({ formats: ['ean_13', 'ean_8', 'upc_a', 'upc_e', 'code_128', 'code_39', 'qr_code'] });
+      const hits = await window._bd.detect(source);
+      if (hits && hits.length && hits[0].rawValue) return hits[0].rawValue;
+    } catch (e) {}
+  }
+
+  const g = workCanvas.getContext('2d', { willReadFrequently: true });
+  workCanvas.width = sw; workCanvas.height = sh;
+
+  // 2) ZBar WASM (lee códigos inclinados, curvos o de webcam sin foco) con pasada normal + alto contraste
+  const sc = await getZbarScanner();
+  if (sc) {
+    for (const flt of filters) {
+      g.save(); g.filter = flt; g.drawImage(source, 0, 0, sw, sh); g.restore();
+      const syms = await window.zbarWasm.scanImageData(g.getImageData(0, 0, sw, sh), sc);
+      const valid = syms.find(s => s.decode());
+      if (valid) return valid.decode();
+    }
+  }
+
+  // 3) Respaldo ZXing
+  if (window.ZXing) {
+    try {
+      window._zx = window._zx || (() => { const h = new Map(); h.set(ZXing.DecodeHintType.TRY_HARDER, true); return new ZXing.BrowserMultiFormatReader(h); })();
+      g.filter = 'contrast(2.4) grayscale(1)'; g.drawImage(source, 0, 0, sw, sh);
+      const r = await window._zx.decodeFromCanvas(workCanvas);
+      if (r && r.getText()) return r.getText();
+    } catch (e) {}
+  }
+  return null;
+}
+
 function openCamScanner({ single = false, title = '📷 Escanear con cámara', onCode, onAfterClose } = {}) {
-  let reader = null;
-  const vidId = 'camVid_' + Math.random().toString(36).slice(2, 7);
-  const stop = () => { try { reader && reader.reset(); } catch (e) {} reader = null; onAfterClose && onAfterClose(); };
-  const m = openModal(`<h2>${esc(title)}</h2><div class="camwrap"><video id="${vidId}" muted playsinline></video></div>
-    <p class="cam-msg" style="color:var(--muted)">Iniciando cámara…</p>
+  let stream = null, alive = true, timer = null;
+  const workCanvas = document.createElement('canvas');
+  const stop = () => {
+    alive = false; if (timer) clearTimeout(timer);
+    if (stream) stream.getTracks().forEach(t => t.stop());
+    stream = null; onAfterClose && onAfterClose();
+  };
+  const m = openModal(`<h2>${esc(title)}</h2>
+    <div id="camBar" class="toolbar hidden" style="margin-bottom:8px"><select id="camSel" style="flex:1"></select></div>
+    <div class="camwrap"><video id="camVid" autoplay muted playsinline></video><div class="cam-guide"></div></div>
+    <p class="cam-msg" style="color:var(--muted);margin:10px 0 0">Iniciando cámara HD…</p>
     <div class="row"><button class="btn primary" data-close>${single ? 'Cancelar (Esc)' : 'Listo (Esc)'}</button></div>`, { wide: false, onClose: stop });
-  const msg = $('.cam-msg', m.el);
-  const Z = window.ZXing; let last = '', lastAt = 0;
-  const hints = new Map(); hints.set(Z.DecodeHintType.TRY_HARDER, true);
-  reader = new Z.BrowserMultiFormatReader(hints, 300);
-  reader.decodeFromVideoDevice(null, vidId, (res) => {
-    if (!res) return;
-    const code = res.getText(); const t = Date.now();
-    if (code === last && t - lastAt < 2000) return; last = code; lastAt = t;
-    if (single) { beep(1040, .09); m.close(); onCode && onCode(code); return; }
-    if (onCode && onCode(code, m) && msg) msg.textContent = '✔ Agregado: ' + code;
-  }).then(() => { if (msg) msg.textContent = single ? 'Apuntá al código de barras o QR del producto.' : 'Apuntá al código de barras o QR. Podés escanear varios seguidos.'; })
-    .catch(err => { if (msg) msg.textContent = 'No se pudo abrir la cámara: ' + (err.message || err); });
+  const vid = $('#camVid', m.el), msg = $('.cam-msg', m.el), sel = $('#camSel', m.el), bar = $('#camBar', m.el);
+  let last = '', lastAt = 0, pass = 0;
+
+  async function startStream(deviceId) {
+    if (stream) stream.getTracks().forEach(t => t.stop());
+    const videoConstraint = deviceId
+      ? { deviceId: { exact: deviceId }, width: { ideal: 1280 }, height: { ideal: 720 }, focusMode: 'continuous' }
+      : { facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 720 }, focusMode: 'continuous' };
+    stream = await navigator.mediaDevices.getUserMedia({ video: videoConstraint, audio: false });
+    if (!alive) { stream.getTracks().forEach(t => t.stop()); return; }
+    vid.srcObject = stream;
+    // Activar autofoco continuo si la cámara lo soporta
+    const track = stream.getVideoTracks()[0];
+    try {
+      const caps = track.getCapabilities && track.getCapabilities();
+      if (caps && caps.focusMode && caps.focusMode.includes('continuous')) await track.applyConstraints({ advanced: [{ focusMode: 'continuous' }] });
+    } catch (e) {}
+    await vid.play().catch(() => {});
+    if (msg) msg.textContent = single
+      ? 'Centrá el código dentro del recuadro (a 15–25 cm con buena luz).'
+      : 'Apuntá al código de barras o QR dentro del recuadro. Podés escanear varios seguidos.';
+  }
+
+  async function loop() {
+    if (!alive) return;
+    try {
+      if (vid.readyState >= 2) {
+        // Alternamos pasadas rápidas de contraste para captar envases curvos, con brillo o poco foco
+        const filters = pass++ % 2 === 0
+          ? ['none', 'contrast(2.8) brightness(1.05) grayscale(1)']
+          : ['contrast(2.0) grayscale(1)', 'contrast(3.4) brightness(1.08) grayscale(1)'];
+        const code = await decodeCanvasOrVideo(vid, workCanvas, filters);
+        if (code && alive) {
+          const t = Date.now();
+          if (code !== last || t - lastAt > 2000) {
+            last = code; lastAt = t;
+            if (single) { beep(1040, .09); m.close(); onCode && onCode(code); return; }
+            if (onCode && onCode(code, m) && msg) msg.textContent = '✔ Agregado: ' + code;
+          }
+        }
+      }
+    } catch (e) {}
+    if (alive) timer = setTimeout(loop, 110);
+  }
+
+  (async () => {
+    try {
+      await startStream(localStorage.getItem('camDeviceId') || '');
+      const devs = (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === 'videoinput');
+      if (devs.length > 1 && alive) {
+        bar.classList.remove('hidden');
+        const cur = stream.getVideoTracks()[0]?.getSettings()?.deviceId;
+        sel.innerHTML = devs.map((d, i) => `<option value="${esc(d.deviceId)}" ${d.deviceId === cur ? 'selected' : ''}>📷 ${esc(d.label || 'Cámara ' + (i + 1))}</option>`).join('');
+        sel.addEventListener('change', () => { localStorage.setItem('camDeviceId', sel.value); startStream(sel.value).catch(() => {}); });
+      }
+      loop();
+    } catch (err) {
+      if (localStorage.getItem('camDeviceId')) {
+        localStorage.removeItem('camDeviceId');
+        try { await startStream(''); loop(); return; } catch (e2) {}
+      }
+      if (msg) msg.textContent = 'No se pudo abrir la cámara: ' + (err.message || err);
+    }
+  })();
   return m;
 }
 $('#btnCam').addEventListener('click', () => {
