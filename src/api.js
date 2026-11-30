@@ -91,11 +91,12 @@ function createApi(store, license) {
       if (d().products.some(x => x.active && x.code === code && x.id !== p.id)) throw new Error('Ya existe un producto con ese código');
       rec.code = code;
       if (!rec.askPrice && rec.price <= 0) throw new Error('El precio de venta debe ser mayor a 0');
+      let saved;
       if (p.id) {
         const ex = d().products.find(x => x.id === p.id); if (!ex) throw new Error('Producto inexistente');
-        Object.assign(ex, rec);
-      } else d().products.push({ id: d().seq.product++, active: true, ...rec });
-      store.save(); return { ok: true };
+        Object.assign(ex, rec); saved = ex;
+      } else { saved = { id: d().seq.product++, active: true, ...rec }; d().products.push(saved); }
+      store.save(); return { ok: true, product: saved };
     },
     'products:delete'(id) {
       need(); const p = d().products.find(x => x.id === id);

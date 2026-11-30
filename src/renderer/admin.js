@@ -116,10 +116,12 @@ async function tabProducts() {
     if (await confirmModal('Eliminar producto', `¿Eliminar "${p.name}"? Las ventas pasadas se conservan.`, 'Eliminar')) { await call('products:delete', p.id); toast('Producto eliminado'); tabProducts(); }
   }));
 }
-function productForm(p = {}) {
+function productForm(p = {}, onSaved) {
   const cats = [...new Set(S.products.map(x => x.category))];
   const m = openModal(`<h2>${p.id ? 'Editar' : 'Nuevo'} producto</h2><form id="pf">
-    <label class="f">Código de barras / QR (vacío = autogenerado)</label><input type="text" name="code" value="${esc(p.code || '')}" autocomplete="off">
+    <label class="f">Código de barras / QR (vacío = autogenerado)</label>
+    <div style="display:flex;gap:8px"><input type="text" name="code" value="${esc(p.code || '')}" placeholder="Pasá el lector, escaneá o dejalo vacío…" autocomplete="off" style="flex:1">
+      <button type="button" class="btn primary" id="pfScan" style="white-space:nowrap">📷 Escanear</button></div>
     <label class="f">Nombre *</label><input type="text" name="name" value="${esc(p.name || '')}" required>
     <label class="f">Categoría</label><input type="text" name="category" list="catl" value="${esc(p.category || '')}"><datalist id="catl">${cats.map(c => `<option value="${esc(c)}">`).join('')}</datalist>
     <div class="grid2"><div><label class="f">Precio de costo</label><input type="number" step="any" min="0" name="cost" value="${p.cost ?? 0}"></div>
@@ -129,11 +131,27 @@ function productForm(p = {}) {
     <label class="f"><input type="checkbox" name="quick" ${p.quick ? 'checked' : ''}> Botón de acceso rápido en la caja</label>
     <label class="f"><input type="checkbox" name="askPrice" ${p.askPrice ? 'checked' : ''}> Pedir el monto al vender (ej. Carga Virtual)</label>
     <div class="row"><button type="button" class="btn" data-close>Cancelar</button><button class="btn primary">Guardar</button></div></form>`);
-  $('[name=name]', m.el).focus();
+  const codeInp = $('[name=code]', m.el), nameInp = $('[name=name]', m.el);
+  // Si viene con código pre-cargado enfocamos Nombre; si es nuevo, enfocamos Código para pasar pistola directo
+  (p.code || p.id ? nameInp : codeInp).focus();
+  // Cuando una pistola USB dispara código + Enter en el campo código, no envía el form: salta directo a Nombre
+  codeInp.addEventListener('keydown', e => {
+    if (e.key === 'Enter') { e.preventDefault(); beep(1040, .07); nameInp.focus(); }
+  });
+  $('#pfScan', m.el).addEventListener('click', () => {
+    openCamScanner({
+      single: true, title: '📷 Escanear código del producto',
+      onCode: code => { codeInp.value = code; toast('✔ Código capturado: ' + code, 'ok'); nameInp.focus(); },
+    });
+  });
   $('#pf', m.el).addEventListener('submit', async e => {
     e.preventDefault(); const f = new FormData(e.target); const o = { id: p.id };
     for (const [k, v] of f.entries()) o[k] = v; o.quick = f.has('quick'); o.askPrice = f.has('askPrice');
-    try { await call('products:save', o); m.close(); toast('Producto guardado', 'ok'); tabProducts(); } catch (er) { toast(er.message, 'err', 4000); }
+    try {
+      const r = await call('products:save', o);
+      m.close(); toast('Producto guardado', 'ok');
+      if (onSaved) await onSaved(r.product); else tabProducts();
+    } catch (er) { toast(er.message, 'err', 4000); }
   });
 }
 function bulkForm(cats) {

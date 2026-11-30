@@ -193,10 +193,16 @@ $('#search').addEventListener('keydown', e => {
 
 /* ===== Lector USB (teclado rápido) ===== */
 let kbuf = '', klast = 0;
-function codeScanned(code) {
+function codeScanned(code, { fromCamModal } = {}) {
   const p = S.products.find(x => x.code === code);
   if (p) { addProduct(p); return true; }
-  beep(200, .3); toast('Código no registrado: ' + code, 'err'); return false;
+  beep(200, .3);
+  if (fromCamModal) fromCamModal.close();
+  confirmModal('Código no registrado', `El código "${code}" todavía no está cargado en tus productos. ¿Querés crearlo ahora y sumarlo al ticket?`, '+ Cargar producto').then(ok => {
+    if (ok) productForm({ code }, async saved => { await loadProducts(); renderResults(); addProduct(saved); $('#search').focus(); });
+    else $('#search').focus();
+  });
+  return false;
 }
 document.addEventListener('keydown', e => {
   if (!$('#adminView').classList.contains('hidden') || $('#app').classList.contains('hidden')) return;
@@ -263,24 +269,31 @@ async function finishSale(method, paid, m) {
 $$('.pay-btn').forEach(b => b.addEventListener('click', () => pay(b.dataset.pay)));
 
 /* ===== Cámara (QR + códigos de barras) ===== */
-let camReader = null;
-$('#btnCam').addEventListener('click', () => {
-  if (modalOpen()) return;
-  const m = openModal(`<h2>📷 Escanear con cámara</h2><div class="camwrap"><video id="camVid" muted playsinline></video></div>
-    <p id="camMsg" style="color:var(--muted)">Iniciando cámara…</p>
-    <div class="row"><button class="btn primary" data-close>Listo (Esc)</button></div>`, { wide: false, onClose: stopCam });
+function openCamScanner({ single = false, title = '📷 Escanear con cámara', onCode, onAfterClose } = {}) {
+  let reader = null;
+  const vidId = 'camVid_' + Math.random().toString(36).slice(2, 7);
+  const stop = () => { try { reader && reader.reset(); } catch (e) {} reader = null; onAfterClose && onAfterClose(); };
+  const m = openModal(`<h2>${esc(title)}</h2><div class="camwrap"><video id="${vidId}" muted playsinline></video></div>
+    <p class="cam-msg" style="color:var(--muted)">Iniciando cámara…</p>
+    <div class="row"><button class="btn primary" data-close>${single ? 'Cancelar (Esc)' : 'Listo (Esc)'}</button></div>`, { wide: false, onClose: stop });
+  const msg = $('.cam-msg', m.el);
   const Z = window.ZXing; let last = '', lastAt = 0;
   const hints = new Map(); hints.set(Z.DecodeHintType.TRY_HARDER, true);
-  camReader = new Z.BrowserMultiFormatReader(hints, 300);
-  camReader.decodeFromVideoDevice(null, 'camVid', (res) => {
+  reader = new Z.BrowserMultiFormatReader(hints, 300);
+  reader.decodeFromVideoDevice(null, vidId, (res) => {
     if (!res) return;
     const code = res.getText(); const t = Date.now();
     if (code === last && t - lastAt < 2000) return; last = code; lastAt = t;
-    if (codeScanned(code)) $('#camMsg') && ($('#camMsg').textContent = '✔ Agregado: ' + code);
-  }).then(() => { const x = $('#camMsg'); if (x) x.textContent = 'Apuntá al código de barras o QR. Podés escanear varios seguidos.'; })
-    .catch(err => { const x = $('#camMsg'); if (x) x.textContent = 'No se pudo abrir la cámara: ' + (err.message || err); });
+    if (single) { beep(1040, .09); m.close(); onCode && onCode(code); return; }
+    if (onCode && onCode(code, m) && msg) msg.textContent = '✔ Agregado: ' + code;
+  }).then(() => { if (msg) msg.textContent = single ? 'Apuntá al código de barras o QR del producto.' : 'Apuntá al código de barras o QR. Podés escanear varios seguidos.'; })
+    .catch(err => { if (msg) msg.textContent = 'No se pudo abrir la cámara: ' + (err.message || err); });
+  return m;
+}
+$('#btnCam').addEventListener('click', () => {
+  if (modalOpen()) return;
+  openCamScanner({ onCode: (code, m) => codeScanned(code, { fromCamModal: m }), onAfterClose: () => $('#search').focus() });
 });
-function stopCam() { try { camReader && camReader.reset(); } catch (e) {} camReader = null; $('#search').focus(); }
 
 /* ===== Cierre de caja ===== */
 $('#btnClose').addEventListener('click', async () => {
