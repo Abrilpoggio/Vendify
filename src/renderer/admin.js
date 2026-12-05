@@ -58,8 +58,8 @@ async function tabStats() {
   <div class="panels"><div class="panel"><h3>Ventas por día</h3><canvas id="chDay"></canvas></div>
     <div class="panel"><h3>Horarios pico (cantidad de tickets)</h3><canvas id="chHour"></canvas></div>
     <div class="panel"><h3>Medios de pago</h3><canvas id="chPay" style="height:200px"></canvas><div class="legend" id="payLeg"></div></div></div>
-  <div class="panels"><div class="panel"><h3>🏆 Más vendidos (unidades)</h3><div id="topQty"></div></div>
-    <div class="panel"><h3>💰 Los que más ganancia dejan</h3><div id="topProf"></div></div></div>`;
+  <div class="panels"><div class="panel"><h3>${UI_ICON.trophy} Más vendidos (unidades)</h3><div id="topQty"></div></div>
+    <div class="panel"><h3>${UI_ICON.spark} Los que más ganancia dejan</h3><div id="topProf"></div></div></div>`;
   $$('[data-r]', body).forEach(b => b.addEventListener('click', () => { statRange = b.dataset.r; tabStats(); }));
   // por día
   const days = []; const n = statRange === 'month' ? new Date().getDate() : 7;
@@ -95,13 +95,13 @@ async function tabProducts() {
   <div class="toolbar"><input id="pq" placeholder="Buscar…" value="${esc(prodFilter.q)}" style="width:240px">
     <select id="pc"><option value="">Todas las categorías</option>${cats.map(c => `<option ${c === prodFilter.cat ? 'selected' : ''}>${esc(c)}</option>`).join('')}</select>
     <button class="btn primary" id="pNew">+ Nuevo producto</button><button class="btn warn" id="pBulk">％ Aumento masivo</button>
-    <button class="btn" id="pCsv">⬇ Exportar CSV</button>${prodFilter.stock ? '<button class="btn" id="pAll">Ver todos</button>' : ''}</div>
+    <button class="btn" id="pCsv">${UI_ICON.download} Exportar CSV</button>${prodFilter.stock ? '<button class="btn" id="pAll">Ver todos</button>' : ''}</div>
   <div class="tw"><table><tr><th>Código</th><th>Nombre</th><th>Categoría</th><th class="r">Costo</th><th class="r">Venta</th><th class="r">Margen</th><th class="r">Stock</th><th class="r">Mín.</th><th>Estado</th><th></th></tr>
-  ${list.map(p => { const st = stockState(p); return `<tr class="${st === 'out' ? 'rowout' : st === 'low' ? 'rowlow' : ''}"><td>${esc(p.code)}</td><td><b>${esc(p.name)}</b>${p.quick ? ' ⚡' : ''}</td><td>${esc(p.category)}</td>
+  ${list.map(p => { const st = stockState(p); return `<tr class="${st === 'out' ? 'rowout' : st === 'low' ? 'rowlow' : ''}"><td>${esc(p.code)}</td><td><span class="row-prod">${prodIcon(p)}<b>${esc(p.name)}</b>${p.quick ? `<span class="qtag" title="Acceso rápido">${UI_ICON.bolt}</span>` : ''}</span></td><td>${esc(p.category)}</td>
     <td class="r">${money(p.cost)}</td><td class="r">${p.askPrice ? 'Libre' : money(p.price)}</td><td class="r">${p.price > 0 ? Math.round((p.price - p.cost) / p.price * 100) + '%' : '-'}</td>
     <td class="r">${p.stock == null ? '∞' : nfmt.format(p.stock)}</td><td class="r">${p.stock == null ? '-' : p.minStock}</td>
     <td><span class="badge ${st}">${{ out: 'AGOTADO', low: 'STOCK BAJO', ok: 'OK', n: 'Sin control' }[st]}</span></td>
-    <td style="white-space:nowrap"><button class="btn small" data-e="${p.id}">✏️</button> <button class="btn small danger" data-d="${p.id}">🗑</button></td></tr>`; }).join('')}</table></div>`;
+    <td style="white-space:nowrap"><button class="btn small icon-btn" data-e="${p.id}" title="Editar">${UI_ICON.edit}</button> <button class="btn small danger icon-btn" data-d="${p.id}" title="Eliminar">${UI_ICON.trash}</button></td></tr>`; }).join('')}</table></div>`;
   const b = $('#adminBody');
   $('#pq').addEventListener('input', e => { prodFilter.q = e.target.value; tabProducts().then(() => { const i = $('#pq'); i.focus(); i.setSelectionRange(i.value.length, i.value.length); }); });
   $('#pc').addEventListener('change', e => { prodFilter.cat = e.target.value; tabProducts(); });
@@ -121,7 +121,7 @@ function productForm(p = {}, onSaved) {
   const m = openModal(`<h2>${p.id ? 'Editar' : 'Nuevo'} producto</h2><form id="pf">
     <label class="f">Código de barras / QR (vacío = autogenerado)</label>
     <div style="display:flex;gap:8px"><input type="text" name="code" value="${esc(p.code || '')}" placeholder="Pasá el lector, escaneá o dejalo vacío…" autocomplete="off" style="flex:1">
-      <button type="button" class="btn primary" id="pfScan" style="white-space:nowrap">📷 Escanear</button></div>
+      <button type="button" class="btn primary" id="pfScan" style="white-space:nowrap">${UI_ICON.scan} Escanear</button></div>
     <label class="f">Nombre *</label><input type="text" name="name" value="${esc(p.name || '')}" required>
     <label class="f">Categoría</label><input type="text" name="category" list="catl" value="${esc(p.category || '')}"><datalist id="catl">${cats.map(c => `<option value="${esc(c)}">`).join('')}</datalist>
     <div class="grid2"><div><label class="f">Precio de costo</label><input type="number" step="any" min="0" name="cost" value="${p.cost ?? 0}"></div>
@@ -140,7 +140,7 @@ function productForm(p = {}, onSaved) {
   });
   $('#pfScan', m.el).addEventListener('click', () => {
     openCamScanner({
-      single: true, title: '📷 Escanear código del producto',
+      single: true, title: 'Escanear código del producto',
       onCode: code => { codeInp.value = code; toast('✔ Código capturado: ' + code, 'ok'); nameInp.focus(); },
     });
   });
@@ -172,7 +172,7 @@ function bulkForm(cats) {
 /* ---------- Historial de ventas ---------- */
 async function tabSales() {
   const all = (await call('sales:list')).slice().reverse();
-  $('#adminBody').innerHTML = `<div class="toolbar"><input id="sq" placeholder="Filtrar (producto, medio, fecha, #)…" style="width:300px"><button class="btn" id="sCsv">⬇ Exportar a Excel/CSV</button><span style="color:var(--muted)">${all.length} ventas</span></div>
+  $('#adminBody').innerHTML = `<div class="toolbar"><input id="sq" placeholder="Filtrar (producto, medio, fecha, #)…" style="width:300px"><button class="btn" id="sCsv">${UI_ICON.download} Exportar a Excel/CSV</button><span style="color:var(--muted)">${all.length} ventas</span></div>
   <div class="tw"><table><thead><tr><th>#</th><th>Fecha</th><th>Detalle</th><th>Medio</th><th class="r">Total</th><th class="r">Ganancia</th></tr></thead><tbody id="sRows"></tbody></table></div>`;
   const draw = q => {
     const t = norm(q);
@@ -188,7 +188,7 @@ async function tabSales() {
 async function tabClosures() {
   const all = (await call('closures:list')).slice().reverse();
   const L = { perfect: '<span class="badge ok">PERFECTA</span>', over: '<span class="badge low">SOBRA</span>', short: '<span class="badge out">FALTA</span>' };
-  $('#adminBody').innerHTML = `<div class="toolbar"><button class="btn" id="cCsv">⬇ Exportar a Excel/CSV</button></div>
+  $('#adminBody').innerHTML = `<div class="toolbar"><button class="btn" id="cCsv">${UI_ICON.download} Exportar a Excel/CSV</button></div>
   <div class="tw"><table><tr><th>#</th><th>Fecha cierre</th><th class="r">Tickets</th><th class="r">Efectivo</th><th class="r">MP / QR</th><th class="r">Transf./Tarj.</th><th class="r">Total</th><th class="r">Fondo</th><th class="r">Contado</th><th class="r">Diferencia</th><th>Estado</th><th>Obs.</th></tr>
   ${all.map(c => `<tr><td>${c.id}</td><td>${fdate(c.date)}</td><td class="r">${c.count}</td><td class="r">${money(c.cash)}</td><td class="r">${money(c.mp)}</td><td class="r">${money(c.card)}</td><td class="r"><b>${money(c.total)}</b></td><td class="r">${money(c.openingFloat)}</td><td class="r">${money(c.countedCash)}</td><td class="r ${c.difference < 0 ? 'neg' : c.difference > 0 ? 'pos' : ''}">${money(c.difference)}</td><td>${L[c.status]}</td><td>${esc(c.note)}</td></tr>`).join('') || '<tr><td colspan=12 class="empty">Todavía no hay cierres</td></tr>'}</table></div>`;
   $('#cCsv').addEventListener('click', () => exportCsv('cierres-de-caja.csv', [['#', 'Fecha', 'Tickets', 'Efectivo', 'Mercado Pago/QR', 'Transferencia/Tarjeta', 'Total', 'Fondo inicial', 'Efectivo esperado', 'Efectivo contado', 'Diferencia', 'Estado', 'Observaciones'],
@@ -204,7 +204,7 @@ async function tabSettings() {
     <div class="row"><button class="btn primary">Guardar cambios</button></div></form></div>
   <div class="panel"><h3>Datos y licencia</h3><p>ID de máquina: <b>${esc(lic.machineId)}</b> — ✔ Activado</p>
     <p style="color:var(--muted)">Los datos de prueba (ventas de ejemplo) sirven para probar las estadísticas. Cuando empieces a usar el sistema de verdad, borralos. Los productos se conservan.</p>
-    <button class="btn danger" id="clrDemo">🧹 Borrar ventas y cierres de prueba</button></div></div>`;
+    <button class="btn danger" id="clrDemo">${UI_ICON.trash} Borrar ventas y cierres de prueba</button></div></div>`;
   $('#sf').addEventListener('submit', async e => {
     e.preventDefault(); const o = Object.fromEntries(new FormData(e.target));
     try { await call('settings:save', o); $('#shopName').textContent = o.shopName; toast('Configuración guardada', 'ok'); } catch (er) { toast(er.message, 'err', 4000); }

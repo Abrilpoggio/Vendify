@@ -96,11 +96,8 @@ function applyTheme(t) { document.body.classList.remove(...THEMES); document.bod
 applyTheme(THEMES.includes(localStorage.getItem('theme5')) ? localStorage.getItem('theme5') : 'theme-vendify');
 $('#btnTheme').addEventListener('click', () => { const cur = THEMES.findIndex(t => document.body.classList.contains(t)); applyTheme(THEMES[(cur + 1) % THEMES.length]); });
 
-/* ===== Emojis y confetti (tema divertido) ===== */
-const EMO = [[/caramel|chicle|chupet|golos|turr|pastill/, '🍬'], [/pan\b/, '🥖'], [/bolsa/, '🛍️'], [/hielo/, '🧊'], [/carga/, '📲'], [/alfajor|chocolate|milka/, '🍫'],
-  [/galletit|oreo|pepitos|criollit|express|rumba/, '🍪'], [/coca|sprite|fanta|gaseos|powerade|bebida/, '🥤'], [/agua/, '💧'], [/cerveza/, '🍺'], [/jugo|cepita/, '🧃'],
-  [/papas|lays|doritos|palitos|mani|snack/, '🍿'], [/cigarr|marlboro|lucky/, '🚬'], [/encendedor/, '🔥'], [/pila/, '🔋'], [/pañuelo/, '🤧']];
-const emojiFor = p => { const t = norm(p.name + ' ' + p.category); const e = EMO.find(x => x[0].test(t)); return e ? e[1] : '⭐'; };
+/* ===== Iconos estáticos + confetti ===== */
+$$('[data-ic]').forEach(el => { el.outerHTML = UI_ICON[el.dataset.ic] || ''; });
 function confetti() {
   if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
   const c = document.createElement('canvas'); c.id = 'confetti'; c.width = innerWidth; c.height = innerHeight; document.body.appendChild(c);
@@ -160,8 +157,8 @@ $('#btnClear').addEventListener('click', () => { S.cart = []; renderCart(); $('#
 /* ===== Productos: acceso rápido + búsqueda ===== */
 function renderQuick() {
   $('#quick').innerHTML = S.products.filter(p => p.quick).map(p =>
-    `<button class="qbtn" data-id="${p.id}"><span class="em">${emojiFor(p)}</span>${esc(p.name)}<small>${p.askPrice ? 'Ingresar monto' : money(p.price)}</small></button>`).join('')
-    + '<button class="qbtn free" id="qFree">✏️ Monto libre / Varios<small>F8</small></button>';
+    `<button class="qbtn" data-id="${p.id}"><span class="em">${prodIcon(p)}</span><span class="ql">${esc(p.name)}</span><small>${p.askPrice ? 'Ingresar monto' : money(p.price)}</small></button>`).join('')
+    + `<button class="qbtn free" id="qFree"><span class="em">${PROD_ICON.tag}</span><span class="ql">Monto libre / Varios</span><small>F8</small></button>`;
   $('#qFree').addEventListener('click', addFree);
 }
 $('#quick').addEventListener('click', e => { const b = e.target.closest('.qbtn[data-id]'); if (b) addProduct(S.products.find(p => p.id == b.dataset.id)); });
@@ -175,7 +172,7 @@ function renderResults() {
   $('#resultsTitle').textContent = q.trim() ? `Resultados (${list.length})` : 'Productos';
   $('#results').innerHTML = list.length ? list.map(p => {
     const low = p.stock != null && p.stock <= (p.minStock || 0);
-    return `<button class="pcard c${[...p.category].reduce((a, c) => a + c.charCodeAt(0), 0) % 3} ${p.stock === 0 ? 'out' : ''}" data-id="${p.id}"><span class="em">${esc(p.name.trim()[0].toUpperCase())}</span><div class="n">${esc(p.name)}</div><div class="p">${p.askPrice ? 'Monto libre' : money(p.price)}</div>
+    return `<button class="pcard c${[...p.category].reduce((a, c) => a + c.charCodeAt(0), 0) % 3} ${p.stock === 0 ? 'out' : ''}" data-id="${p.id}"><span class="em">${prodIcon(p)}</span><div class="n">${esc(p.name)}</div><div class="p">${p.askPrice ? 'Monto libre' : money(p.price)}</div>
     <div class="m">${esc(p.category)} · ${esc(p.code)}${p.stock != null ? ` · <span style="color:var(${p.stock === 0 ? '--bad' : low ? '--warn' : '--muted'})">${p.stock === 0 ? 'AGOTADO' : 'Stock ' + nfmt.format(p.stock)}</span>` : ''}</div></button>`;
   }).join('') : '<div class="empty" style="grid-column:1/-1">Sin resultados</div>';
 }
@@ -236,7 +233,7 @@ function pay(method) {
   const b = $('#okPay', m.el); b.focus(); b.addEventListener('click', () => finishSale(method, null, m));
 }
 function cashModal(total) {
-  const m = openModal(`<h2>💵 Cobro en Efectivo</h2>
+  const m = openModal(`<h2>${UI_ICON.cash} Cobro en Efectivo</h2>
     <div class="bigline"><span>Total</span><b>${money(total)}</b></div>
     <label class="f">El cliente paga con ($) — vacío = justo</label>
     <input id="paid" type="number" step="any" min="0" class="big-input" autocomplete="off">
@@ -324,7 +321,7 @@ async function decodeCanvasOrVideo(source, workCanvas, filters = ['none', 'contr
   return null;
 }
 
-function openCamScanner({ single = false, title = '📷 Escanear con cámara', onCode, onAfterClose } = {}) {
+function openCamScanner({ single = false, title = 'Escanear con cámara', onCode, onAfterClose } = {}) {
   let stream = null, alive = true, timer = null;
   const workCanvas = document.createElement('canvas');
   const stop = () => {
@@ -332,7 +329,7 @@ function openCamScanner({ single = false, title = '📷 Escanear con cámara', o
     if (stream) stream.getTracks().forEach(t => t.stop());
     stream = null; onAfterClose && onAfterClose();
   };
-  const m = openModal(`<h2>${esc(title)}</h2>
+  const m = openModal(`<h2>${UI_ICON.scan} ${esc(title)}</h2>
     <div id="camBar" class="toolbar hidden" style="margin-bottom:8px"><select id="camSel" style="flex:1"></select></div>
     <div class="camwrap"><video id="camVid" autoplay muted playsinline></video><div class="cam-guide"></div></div>
     <p class="cam-msg" style="color:var(--muted);margin:10px 0 0">Iniciando cámara HD…</p>
@@ -389,7 +386,7 @@ function openCamScanner({ single = false, title = '📷 Escanear con cámara', o
       if (devs.length > 1 && alive) {
         bar.classList.remove('hidden');
         const cur = stream.getVideoTracks()[0]?.getSettings()?.deviceId;
-        sel.innerHTML = devs.map((d, i) => `<option value="${esc(d.deviceId)}" ${d.deviceId === cur ? 'selected' : ''}>📷 ${esc(d.label || 'Cámara ' + (i + 1))}</option>`).join('');
+        sel.innerHTML = devs.map((d, i) => `<option value="${esc(d.deviceId)}" ${d.deviceId === cur ? 'selected' : ''}>${esc(d.label || 'Cámara ' + (i + 1))}</option>`).join('');
         sel.addEventListener('change', () => { localStorage.setItem('camDeviceId', sel.value); startStream(sel.value).catch(() => {}); });
       }
       loop();
@@ -412,11 +409,11 @@ $('#btnCam').addEventListener('click', () => {
 $('#btnClose').addEventListener('click', async () => {
   if (modalOpen()) return;
   const sum = await call('shift:summary');
-  const m = openModal(`<h2>🧾 Cierre de Caja / Fin de Turno</h2>
+  const m = openModal(`<h2>${UI_ICON.receipt} Cierre de Caja / Fin de Turno</h2>
     <div class="kpis" style="grid-template-columns:repeat(3,1fr)">
-      <div class="kpi"><span>💵 Efectivo</span><strong>${money(sum.cash)}</strong></div>
-      <div class="kpi"><span>📱 Mercado Pago / QR</span><strong>${money(sum.mp)}</strong></div>
-      <div class="kpi"><span>💳 Transf. / Tarjeta</span><strong>${money(sum.card)}</strong></div></div>
+      <div class="kpi"><span>${UI_ICON.cash} Efectivo</span><strong>${money(sum.cash)}</strong></div>
+      <div class="kpi"><span>${UI_ICON.qr} Mercado Pago / QR</span><strong>${money(sum.mp)}</strong></div>
+      <div class="kpi"><span>${UI_ICON.card} Transf. / Tarjeta</span><strong>${money(sum.card)}</strong></div></div>
     <div class="bigline"><span>Tickets vendidos: <b>${sum.count}</b></span><span>Total recaudado: <b>${money(sum.total)}</b></span></div>
     <hr style="border-color:var(--line)"><h3>Arqueo de caja</h3>
     <div class="grid2"><div><label class="f">Fondo de caja inicial ($)</label><input id="cFund" type="number" step="any" min="0" value="${sum.defaultFloat}"></div>

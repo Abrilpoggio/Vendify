@@ -12,24 +12,24 @@
   <header>
     <div class="brand"><img src="assets/logo.png" alt="Vendify"><span class="shop" id="shopName"></span></div>
     <nav id="mainNav">
-      <button data-view="pos" class="active">🛒 Caja</button>
-      <button data-view="products">📦 Productos</button>
-      <button data-view="stats">📊 Estadísticas</button>
-      <button data-view="sales">🧾 Ventas</button>
-      <button data-view="closures">🗂 Cierres</button>
-      <button data-view="settings">⚙️ Ajustes</button>
+      <button data-view="pos" class="active"><span data-ic="cart"></span>Caja</button>
+      <button data-view="products"><span data-ic="box"></span>Productos</button>
+      <button data-view="stats"><span data-ic="chart"></span>Estadísticas</button>
+      <button data-view="sales"><span data-ic="receipt"></span>Ventas</button>
+      <button data-view="closures"><span data-ic="archive"></span>Cierres</button>
+      <button data-view="settings"><span data-ic="settings"></span>Ajustes</button>
     </nav>
     <div class="spacer"></div>
     <div class="clock" id="clock"></div>
-    <button class="btn" id="btnTheme" title="Cambiar tema">🌓</button>
-    <button class="btn accent" id="btnClose">🧾 Cerrar caja</button>
+    <button class="btn icon-btn" id="btnTheme" title="Cambiar tema"><span data-ic="theme"></span></button>
+    <button class="btn accent" id="btnClose"><span data-ic="receipt"></span>Cerrar caja</button>
   </header>
 
   <main id="posView">
     <section class="left">
       <div class="searchbar">
-        <input id="search" placeholder="🔎 Buscar por nombre, código o categoría… (F1)" autocomplete="off">
-        <button class="btn primary" id="btnCam">📷 Escanear con cámara</button>
+        <div class="search-wrap"><span data-ic="search"></span><input id="search" placeholder="Buscar por nombre, código o categoría… (F1)" autocomplete="off"></div>
+        <button class="btn primary" id="btnCam"><span data-ic="scan"></span>Escanear con cámara</button>
       </div>
       <h3>Acceso rápido</h3>
       <div id="quick" class="quick"></div>
@@ -37,13 +37,13 @@
       <div id="results" class="results"></div>
     </section>
     <aside class="right">
-      <div class="cart-head"><h2>Ticket</h2><button class="btn small" id="btnClear">🗑 Vaciar (Supr)</button></div>
+      <div class="cart-head"><h2>Ticket</h2><button class="btn small" id="btnClear"><span data-ic="trash"></span>Vaciar (Supr)</button></div>
       <div id="cart" class="cart"></div>
       <div class="totalbox"><span>TOTAL</span><strong id="total">$ 0</strong></div>
       <div class="pay">
-        <button class="pay-btn cash" data-pay="cash">💵 Efectivo<small>F2</small></button>
-        <button class="pay-btn mp" data-pay="mp">📱 Mercado Pago / QR<small>F3</small></button>
-        <button class="pay-btn card" data-pay="card">💳 Transferencia / Tarjeta<small>F4</small></button>
+        <button class="pay-btn cash" data-pay="cash"><span class="pl"><span data-ic="cash"></span>Efectivo</span><small>F2</small></button>
+        <button class="pay-btn mp" data-pay="mp"><span class="pl"><span data-ic="qr"></span>Mercado Pago / QR</span><small>F3</small></button>
+        <button class="pay-btn card" data-pay="card"><span class="pl"><span data-ic="card"></span>Transferencia / Tarjeta</span><small>F4</small></button>
       </div>
     </aside>
   </main>
@@ -57,6 +57,7 @@
 <div id="toasts"></div>
 <script src="vendor/zbar.min.js"></script>
 <script src="vendor/zxing.min.js"></script>
+<script src="icons.js"></script>
 <script src="app.js"></script>
 <script src="admin.js"></script>
 </body>
