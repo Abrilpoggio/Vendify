@@ -35,7 +35,12 @@ const SEED = [
   ['7790420000021', 'Cigarrillos Lucky Strike', 'Cigarrillos', 2900, 3500, 25, 10],
   ['7790420000038', 'Encendedor BIC', 'Varios', 700, 1500, 40, 10],
   ['7790420000045', 'Pilas AA x2', 'Varios', 1500, 2500, 12, 4],
-  ['7790420000052', 'Pañuelos Descartables', 'Varios', 400, 800, 20, 8],
+  ['7790420000052', 'Pañuelos Descartables', 'Cuidado Personal', 400, 800, 20, 8],
+  ['7790520025395', 'Repelente Off! Aerosol', 'Cuidado Personal', 3400, 5200, 12, 4],
+  ['7791293041100', 'Desodorante Rexona', 'Cuidado Personal', 2100, 3400, 14, 5],
+  ['7793100120015', 'Pasta Dental Colgate', 'Cuidado Personal', 1500, 2400, 16, 5],
+  ['7791293022109', 'Jabón de Tocador Dove', 'Cuidado Personal', 950, 1600, 18, 6],
+  ['7790010550109', 'Toallitas Femeninas Nosotras', 'Cuidado Personal', 1400, 2300, 15, 5],
   // Accesos rápidos (sin código de barras)
   ['QK-CARAMELOS', 'Caramelos sueltos', 'Sueltos', 20, 50, null, 0, true, false],
   ['QK-PAN', 'Pan', 'Sueltos', 1200, 2200, null, 0, true, false],
@@ -110,6 +115,14 @@ class Store {
       try {
         if (fs.existsSync(f)) {
           const d = JSON.parse(fs.readFileSync(f, 'utf8'));
+          // Si es una base con datos demo previos sin "Cuidado Personal", sumar los productos nuevos de muestra
+          if (d.products && !d.products.some(p => p.category === 'Cuidado Personal')) {
+            SEED.filter(r => r[2] === 'Cuidado Personal').forEach(r => {
+              const ex = d.products.find(p => p.code === r[0]);
+              if (ex) ex.category = 'Cuidado Personal';
+              else d.products.push({ id: d.seq.product++, code: r[0], name: r[1], category: r[2], cost: r[3], price: r[4], stock: r[5], minStock: r[6] || 0, quick: false, askPrice: false, active: true });
+            });
+          }
           // Si solo hay ventas demo viejas y ninguna de hoy, regenerar las ventas demo para hoy
           const today = new Date().toISOString().slice(0, 10);
           if (d.sales && d.sales.some(s => s.demo) && !d.sales.some(s => !s.demo) && !d.sales.some(s => s.date.slice(0, 10) === today)) {

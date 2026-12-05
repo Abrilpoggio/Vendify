@@ -127,6 +127,14 @@ const PROD_ICON = {
     <path d="M16.5 10.5V8a1 1 0 0 1 1-1h5a1 1 0 0 1 1 1v2.5" fill="#FD7C1A" stroke="#13254E" stroke-width="2.1"/>
     <path d="M20 17v7M16.5 20.5h7" stroke="#13254E" stroke-width="2.2" stroke-linecap="round"/>
   `),
+  // Cuidado personal / higiene / aerosol / farmacia de kiosco
+  care: pi(`
+    <rect x="12.5" y="13.5" width="15" height="20.5" rx="4" fill="#8DB4F0" stroke="#13254E" stroke-width="2.2"/>
+    <path d="M16.5 13.5v-3a1.5 1.5 0 0 1 1.5-1.5h4a1.5 1.5 0 0 1 1.5 1.5v3" fill="#EAF2FF" stroke="#13254E" stroke-width="2.1"/>
+    <path d="M20 9V6.5M17.5 6.5h5.5" stroke="#13254E" stroke-width="2.2" stroke-linecap="round"/>
+    <path d="M20 20.2v6.6M16.7 23.5h6.6" stroke="#FFF" stroke-width="2.4" stroke-linecap="round"/>
+    <path d="M29 8.5h3M28.5 11.5l2.5 1" stroke="#FD7C1A" stroke-width="2.1" stroke-linecap="round"/>
+  `),
   // Varios / producto general
   item: pi(`
     <rect x="9.5" y="9.5" width="21" height="21" rx="5.5" fill="#EAF2FF" stroke="#13254E" stroke-width="2.2"/>
@@ -150,6 +158,7 @@ const PROD_RULES = [
   [/cigarr|marlboro|lucky|philip|tabaco/, 'cigar'],
   [/encendedor|fosfor/, 'flame'],
   [/pila|bateri/, 'battery'],
+  [/cuidado|higiene|desodor|jabon|dent|shampoo|repelent|off\b|pañuel|toallit|preserv|ibuprof|curit/, 'care'],
 ];
 
 function prodIcon(p) {

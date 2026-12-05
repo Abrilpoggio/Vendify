@@ -83,7 +83,7 @@ async function tabStats() {
 
 /* ---------- Productos y stock ---------- */
 let prodFilter = { q: '', cat: '', stock: '' };
-const stockState = p => p.stock == null ? 'n' : p.stock <= 0 ? 'out' : p.stock <= p.minStock ? 'low' : 'ok';
+const stockState = p => p.stock == null ? 'n' : p.stock <= 0 ? 'out' : (p.minStock > 0 && p.stock <= p.minStock) ? 'low' : 'ok';
 async function tabProducts() {
   await loadProducts(); const all = S.products;
   const cats = [...new Set(all.map(p => p.category))].sort();
@@ -116,18 +116,19 @@ async function tabProducts() {
     if (await confirmModal('Eliminar producto', `¿Eliminar "${p.name}"? Las ventas pasadas se conservan.`, 'Eliminar')) { await call('products:delete', p.id); toast('Producto eliminado'); tabProducts(); }
   }));
 }
+const BASE_CATS = ['Bebidas', 'Golosinas', 'Galletitas', 'Snacks', 'Cigarrillos', 'Cuidado Personal', 'Sueltos', 'Servicios', 'Varios'];
 function productForm(p = {}, onSaved) {
-  const cats = [...new Set(S.products.map(x => x.category))];
+  const cats = [...new Set([...BASE_CATS, ...S.products.map(x => x.category)])].sort();
   const m = openModal(`<h2>${p.id ? 'Editar' : 'Nuevo'} producto</h2><form id="pf">
     <label class="f">Código de barras / QR (vacío = autogenerado)</label>
     <div style="display:flex;gap:8px"><input type="text" name="code" value="${esc(p.code || '')}" placeholder="Pasá el lector, escaneá o dejalo vacío…" autocomplete="off" style="flex:1">
       <button type="button" class="btn primary" id="pfScan" style="white-space:nowrap">${UI_ICON.scan} Escanear</button></div>
     <label class="f">Nombre *</label><input type="text" name="name" value="${esc(p.name || '')}" required>
-    <label class="f">Categoría</label><input type="text" name="category" list="catl" value="${esc(p.category || '')}"><datalist id="catl">${cats.map(c => `<option value="${esc(c)}">`).join('')}</datalist>
-    <div class="grid2"><div><label class="f">Precio de costo</label><input type="number" step="any" min="0" name="cost" value="${p.cost ?? 0}"></div>
-    <div><label class="f">Precio de venta</label><input type="number" step="any" min="0" name="price" value="${p.price ?? ''}"></div>
-    <div><label class="f">Stock actual (vacío = sin control)</label><input type="number" step="any" name="stock" value="${p.stock ?? ''}"></div>
-    <div><label class="f">Stock mínimo</label><input type="number" step="any" min="0" name="minStock" value="${p.minStock ?? 0}"></div></div>
+    <label class="f">Categoría</label><input type="text" name="category" list="catl" value="${esc(p.category || '')}" placeholder="Elegí o escribí una categoría…"><datalist id="catl">${cats.map(c => `<option value="${esc(c)}">`).join('')}</datalist>
+    <div class="grid2"><div><label class="f">Precio de costo (opcional)</label><input type="number" step="any" min="0" name="cost" value="${p.cost ?? 0}"></div>
+    <div><label class="f">Precio de venta *</label><input type="number" step="any" min="0" name="price" value="${p.price ?? ''}"></div>
+    <div><label class="f">Stock actual (opcional, vacío = sin control)</label><input type="number" step="any" name="stock" value="${p.stock ?? ''}"></div>
+    <div><label class="f">Avisar reposición con (opcional, 0 = sin alerta)</label><input type="number" step="any" min="0" name="minStock" value="${p.minStock ?? 0}"></div></div>
     <label class="f"><input type="checkbox" name="quick" ${p.quick ? 'checked' : ''}> Botón de acceso rápido en la caja</label>
     <label class="f"><input type="checkbox" name="askPrice" ${p.askPrice ? 'checked' : ''}> Pedir el monto al vender (ej. Carga Virtual)</label>
     <div class="row"><button type="button" class="btn" data-close>Cancelar</button><button class="btn primary">Guardar</button></div></form>`);
