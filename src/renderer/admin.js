@@ -129,8 +129,7 @@ function productForm(p = {}, onSaved) {
     <div><label class="f">Precio de venta *</label><input type="number" step="any" min="0" name="price" value="${p.price ?? ''}"></div>
     <div><label class="f">Stock actual (opcional, vacío = sin control)</label><input type="number" step="any" name="stock" value="${p.stock ?? ''}"></div>
     <div><label class="f">Avisar reposición con (opcional, 0 = sin alerta)</label><input type="number" step="any" min="0" name="minStock" value="${p.minStock ?? 0}"></div></div>
-    <label class="f"><input type="checkbox" name="quick" ${p.quick ? 'checked' : ''}> Botón de acceso rápido en la caja</label>
-    <label class="f"><input type="checkbox" name="askPrice" ${p.askPrice ? 'checked' : ''}> Pedir el monto al vender (ej. Carga Virtual)</label>
+    <label class="f"><input type="checkbox" name="quick" ${p.quick ? 'checked' : ''}> Mostrar también en Acceso Rápido de la caja</label>
     <div class="row"><button type="button" class="btn" data-close>Cancelar</button><button class="btn primary">Guardar</button></div></form>`);
   const codeInp = $('[name=code]', m.el), nameInp = $('[name=name]', m.el);
   // Si viene con código pre-cargado enfocamos Nombre; si es nuevo, enfocamos Código para pasar pistola directo
@@ -147,7 +146,7 @@ function productForm(p = {}, onSaved) {
   });
   $('#pf', m.el).addEventListener('submit', async e => {
     e.preventDefault(); const f = new FormData(e.target); const o = { id: p.id };
-    for (const [k, v] of f.entries()) o[k] = v; o.quick = f.has('quick'); o.askPrice = f.has('askPrice');
+    for (const [k, v] of f.entries()) o[k] = v; o.quick = f.has('quick'); o.askPrice = !!p.askPrice;
     try {
       const r = await call('products:save', o);
       m.close(); toast('Producto guardado', 'ok');
@@ -205,7 +204,10 @@ async function tabSettings() {
     <div class="row"><button class="btn primary">Guardar cambios</button></div></form></div>
   <div class="panel"><h3>Datos y licencia</h3><p>ID de máquina: <b>${esc(lic.machineId)}</b> — ✔ Activado</p>
     <p style="color:var(--muted)">Los datos de prueba (ventas de ejemplo) sirven para probar las estadísticas. Cuando empieces a usar el sistema de verdad, borralos. Los productos se conservan.</p>
-    <button class="btn danger" id="clrDemo">${UI_ICON.trash} Borrar ventas y cierres de prueba</button></div></div>`;
+    <button class="btn danger" id="clrDemo">${UI_ICON.trash} Borrar ventas y cierres de prueba</button></div>
+  <div class="panel"><h3>Soporte y ayuda</h3>
+    <p style="color:var(--muted)">¿Tenés alguna duda sobre cómo usar Vendify o necesitás activar otra computadora?</p>
+    <a class="btn accent" href="https://wa.me/5493447535132?text=Hola!%20Tengo%20una%20consulta%20sobre%20Vendify." target="_blank" rel="noopener">${UI_ICON.chat} Escribir a soporte por WhatsApp</a></div></div>`;
   $('#sf').addEventListener('submit', async e => {
     e.preventDefault(); const o = Object.fromEntries(new FormData(e.target));
     try { await call('settings:save', o); $('#shopName').textContent = o.shopName; toast('Configuración guardada', 'ok'); } catch (er) { toast(er.message, 'err', 4000); }

@@ -72,7 +72,7 @@ async function boot() {
     <input id="licKey" placeholder="XXXX-XXXX-XXXX-XXXX" autocomplete="off" maxlength="19" autofocus>
     <div class="err-t" id="licErr"></div>
     <div class="row" style="margin-top:14px"><button class="btn primary" id="licBtn" style="width:100%;font-size:20px">Activar</button></div>
-    <div class="credit">Creado por <a href="https://abrilpoggio.github.io/TheWebLab/" target="_blank" rel="noopener">Abril Poggio · TheWebLab</a></div></div>`;
+    <div class="credit">¿Necesitás ayuda? <a href="https://wa.me/5493447535132?text=Hola!%20Necesito%20activar%20mi%20licencia%20de%20Vendify." target="_blank" rel="noopener">Soporte por WhatsApp</a> · Creado por <a href="https://abrilpoggio.github.io/TheWebLab/" target="_blank" rel="noopener">TheWebLab</a></div></div>`;
   const go = async () => {
     try { const r = await call('license:activate', $('#licKey').value); if (r.ok) { box.classList.add('hidden'); startApp(); } else $('#licErr').textContent = 'Clave incorrecta para este equipo.'; }
     catch (e) { $('#licErr').textContent = e.message; }
@@ -130,12 +130,13 @@ async function askPriceFor(p) {
   const v = r && pnum(r.price); if (v > 0) addProduct(p, v);
 }
 async function addFree() {
-  const r = await promptModal({ title: 'Monto libre / Varios', fields: [
+  const r = await promptModal({ title: 'Cobrar monto libre', fields: [
     { name: 'price', label: 'Monto ($)', type: 'number', step: 'any', big: true, required: true },
-    { name: 'name', label: 'Descripción (opcional)', value: 'Varios' }], ok: 'Agregar' });
+    { name: 'name', label: 'Descripción (opcional)', value: 'Varios' }], ok: 'Agregar al ticket' });
   const v = r && pnum(r.price);
   if (v > 0) { S.cart.push({ key: Math.random().toString(36).slice(2), pid: null, name: (r.name || 'Varios').trim() || 'Varios', price: v, qty: 1, fresh: true }); beep(); renderCart(); }
 }
+$('#btnFreeAmt').addEventListener('click', addFree);
 function renderCart() {
   const el = $('#cart');
   el.innerHTML = S.cart.length ? S.cart.map(l => `<div class="line${l.fresh ? ' new' : ''}" data-k="${l.key}">
@@ -160,12 +161,63 @@ $('#btnClear').addEventListener('click', () => { S.cart = []; renderCart(); $('#
 
 /* ===== Productos: acceso rápido + búsqueda ===== */
 function renderQuick() {
-  $('#quick').innerHTML = S.products.filter(p => p.quick).map(p =>
-    `<button class="qbtn" data-id="${p.id}"><span class="em">${prodIcon(p)}</span><span class="ql">${esc(p.name)}</span><small>${p.askPrice ? 'Ingresar monto' : money(p.price)}</small></button>`).join('')
-    + `<button class="qbtn free" id="qFree"><span class="em">${PROD_ICON.tag}</span><span class="ql">Monto libre / Varios</span><small>F8</small></button>`;
-  $('#qFree').addEventListener('click', addFree);
+  const qlist = S.products.filter(p => p.quick);
+  $('#quick').innerHTML = qlist.length
+    ? qlist.map(p => `<div class="qcard"><button class="qbtn" type="button" data-id="${p.id}"><span class="em">${prodIcon(p)}</span><span class="ql">${esc(p.name)}</span><small>${p.askPrice ? 'Ingresar monto' : money(p.price)}</small></button><button class="qdel" type="button" data-qdel="${p.id}" title="Quitar de acceso rápido" aria-label="Quitar ${esc(p.name)} de acceso rápido">✕</button></div>`).join('')
+    : `<div class="qempty">Todavía no hay botones rápidos. Tocá <b>+ Agregar acceso rápido</b> para crear uno.</div>`;
 }
-$('#quick').addEventListener('click', e => { const b = e.target.closest('.qbtn[data-id]'); if (b) addProduct(S.products.find(p => p.id == b.dataset.id)); });
+$('#quick').addEventListener('click', async e => {
+  const del = e.target.closest('[data-qdel]');
+  if (del) {
+    e.stopPropagation();
+    const p = S.products.find(x => x.id == del.dataset.qdel);
+    if (!p) return;
+    // Doble confirmación antes de quitar un acceso rápido
+    const ok1 = await confirmModal('Quitar acceso rápido', `¿Querés quitar "${p.name}" de tus botones de Acceso Rápido?`, 'Sí, continuar');
+    if (!ok1) return;
+    const ok2 = await confirmModal('Confirmar eliminación (2/2)', `Confirmá por segunda vez: ¿seguro que querés sacar "${p.name}" de Acceso Rápido?`, 'Quitar definitivamente');
+    if (!ok2) return;
+    await call('products:unquick', p.id);
+    await loadProducts(); renderResults();
+    toast(`Se quitó "${p.name}" de Acceso Rápido`);
+    return;
+  }
+  const b = e.target.closest('.qbtn[data-id]');
+  if (b) addProduct(S.products.find(p => p.id == b.dataset.id));
+});
+
+$('#btnAddQuick').addEventListener('click', () => {
+  if (modalOpen()) return;
+  const m = openModal(`<h2>${UI_ICON.plus} Nuevo acceso rápido</h2>
+    <p style="margin:0 0 12px;color:var(--muted);font-size:14.5px">Creá un botón directo para productos sin código (pan, caramelos, hielo, bolsas, carga virtual, etc.).</p>
+    <form id="qf">
+      <label class="f">Nombre del botón *</label>
+      <input type="text" name="name" placeholder="Ej: Facturas, Hielo, Fotocopia…" required autocomplete="off">
+      <label class="f">Tipo de cobro</label>
+      <select name="mode" id="qMode">
+        <option value="fixed">Precio fijo (se agrega en 1 clic)</option>
+        <option value="ask">Pedir el monto al cobrar (ej. Carga Virtual)</option>
+      </select>
+      <div id="qPriceWrap">
+        <label class="f">Precio de venta ($) *</label>
+        <input type="number" step="any" min="0" name="price" class="big-input" placeholder="0">
+      </div>
+      <div class="row"><button type="button" class="btn" data-close>Cancelar</button><button class="btn primary">Agregar a Acceso Rápido</button></div>
+    </form>`);
+  const nameInp = $('[name=name]', m.el), modeSel = $('#qMode', m.el), pw = $('#qPriceWrap', m.el), priceInp = $('[name=price]', m.el);
+  nameInp.focus();
+  modeSel.addEventListener('change', () => { pw.classList.toggle('hidden', modeSel.value === 'ask'); });
+  $('#qf', m.el).addEventListener('submit', async ev => {
+    ev.preventDefault();
+    const ask = modeSel.value === 'ask';
+    const price = ask ? 0 : pnum(priceInp.value);
+    if (!ask && !(price > 0)) { toast('Ingresá un precio mayor a 0', 'warn'); priceInp.focus(); return; }
+    try {
+      await call('products:save', { name: nameInp.value.trim(), category: 'Sueltos', cost: 0, price, stock: null, minStock: 0, quick: true, askPrice: ask });
+      m.close(); await loadProducts(); toast('Acceso rápido agregado', 'ok');
+    } catch (er) { toast(er.message, 'err', 4000); }
+  });
+});
 function searchProducts(q) {
   const t = norm(q).trim().split(/\s+/).filter(Boolean);
   if (!t.length) return S.products.filter(p => !p.quick).slice(0, 24);

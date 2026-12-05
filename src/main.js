@@ -31,10 +31,15 @@ function createLicense() {
 }
 
 function createWindow() {
+  const { shell } = require('electron');
   win = new BrowserWindow({
     width: 1366, height: 820, minWidth: 1024, minHeight: 650, backgroundColor: '#f4f7ff',
     title: 'Vendify', icon: path.join(__dirname, 'assets', 'icon.png'), autoHideMenuBar: true,
     webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false, sandbox: true },
+  });
+  win.webContents.setWindowOpenHandler(({ url }) => {
+    if (/^https?:\/\//i.test(url)) shell.openExternal(url);
+    return { action: 'deny' };
   });
   win.loadFile(path.join(__dirname, 'renderer', 'index.html'));
   win.on('closed', () => { win = null; });

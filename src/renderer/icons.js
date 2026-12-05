@@ -23,6 +23,8 @@ const UI_ICON = {
   spark: sv('<path d="M12 3v3M12 18v3M3 12h3M18 12h3M6.3 6.3l2.1 2.1M15.6 15.6l2.1 2.1M17.7 6.3l-2.1 2.1M8.4 15.6l-2.1 2.1"/><circle cx="12" cy="12" r="3"/>'),
   download: sv('<path d="M12 4v11m0 0-4-4m4 4 4-4"/><path d="M4 18.5v.5a1.5 1.5 0 0 0 1.5 1.5h13a1.5 1.5 0 0 0 1.5-1.5v-.5"/>'),
   bolt: sv('<path d="M13 2.5 5.5 13h5.8L10.5 21.5 18.5 11h-5.8z"/>'),
+  plus: sv('<path d="M12 5v14M5 12h14"/>'),
+  chat: sv('<path d="M21 11.5a8.4 8.4 0 0 1-12.5 7.3L3 20.5l1.8-5.3A8.4 8.4 0 1 1 21 11.5z"/>'),
 };
 
 /* Ilustraciones de productos (estilo sticker duotono a juego con el logo Vendify; trazos en azul marino #13254E) */

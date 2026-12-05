@@ -28,10 +28,14 @@
   <main id="posView">
     <section class="left">
       <div class="searchbar">
-        <div class="search-wrap"><span data-ic="search"></span><input id="search" placeholder="Buscar por nombre, código o categoría… (F1)" autocomplete="off"></div>
+        <div class="search-wrap"><span data-ic="search"></span><input id="search" placeholder="Buscar por nombre, código o categoría…" autocomplete="off"></div>
+        <button class="btn" id="btnFreeAmt" title="Cobrar un monto suelto en el momento"><span data-ic="plus"></span>Monto libre</button>
         <button class="btn primary" id="btnCam"><span data-ic="scan"></span>Escanear con cámara</button>
       </div>
-      <h3>Acceso rápido</h3>
+      <div class="sec-bar">
+        <h3>Acceso rápido</h3>
+        <button class="link-add" id="btnAddQuick" type="button"><span data-ic="plus"></span>Agregar acceso rápido</button>
+      </div>
       <div id="quick" class="quick"></div>
       <h3 id="resultsTitle">Productos</h3>
       <div id="results" class="results"></div>
@@ -52,7 +56,11 @@
     <div id="adminBody"></div>
   </main>
 </div>
-<footer class="credit">Creado por <a href="https://abrilpoggio.github.io/TheWebLab/" target="_blank" rel="noopener">Abril Poggio · TheWebLab</a></footer>
+<footer class="credit">
+  <span>¿Necesitás ayuda? <a href="https://wa.me/5493447535132?text=Hola!%20Necesito%20ayuda%20con%20Vendify." target="_blank" rel="noopener">Soporte por WhatsApp</a></span>
+  <span class="dot">·</span>
+  <span>Creado por <a href="https://abrilpoggio.github.io/TheWebLab/" target="_blank" rel="noopener">TheWebLab</a></span>
+</footer>
 <div id="modalRoot"></div>
 <div id="toasts"></div>
 <script src="vendor/zbar.min.js"></script>

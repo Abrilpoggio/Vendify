@@ -103,6 +103,11 @@ function createApi(store, license) {
       if (p) { p.active = false; store.save(); } // baja lógica: conserva el historial de ventas
       return { ok: true };
     },
+    'products:unquick'(id) {
+      need(); const p = d().products.find(x => x.id === id);
+      if (p) { p.quick = false; store.save(); }
+      return { ok: true };
+    },
     'products:bulkPrice'({ category, percent, roundTo }) {
       need(); const pc = num(percent);
       if (!pc || pc <= -100) throw new Error('Porcentaje inválido');

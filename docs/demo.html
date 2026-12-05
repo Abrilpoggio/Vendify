@@ -32,9 +32,10 @@ body::before,body::after{content:"";position:fixed;border-radius:50%;filter:blur
 body::before{width:520px;height:520px;background:var(--glow);right:-160px;top:-180px}
 body::after{width:480px;height:480px;background:var(--orange);left:-200px;bottom:-220px;opacity:.1}
 #app{height:100vh;display:flex;flex-direction:column;position:relative;z-index:1}
-footer.credit{height:56px;gap:.35em;display:flex;align-items:center;justify-content:center;color:var(--muted);font-size:13px;position:relative;z-index:1;border-top:1px solid var(--line)}
-footer.credit a,#license .credit a{color:var(--accent-t);font-weight:700;text-decoration:none}
-footer.credit a:hover{text-decoration:underline}
+footer.credit{margin-top:28px;padding:22px 18px 26px;gap:.55em;display:flex;flex-wrap:wrap;align-items:center;justify-content:center;color:var(--muted);font-size:13px;position:relative;z-index:1;border-top:1px solid var(--line)}
+footer.credit .dot{opacity:.5}
+footer.credit a,#license .credit a{color:var(--orange);font-weight:700;text-decoration:none}
+footer.credit a:hover,#license .credit a:hover{text-decoration:underline}
 
 header{display:flex;align-items:center;gap:14px;padding:10px 18px;background:var(--glass);backdrop-filter:blur(12px);border-bottom:1px solid var(--line)}
 .brand{display:flex;align-items:center;gap:12px}
@@ -59,6 +60,11 @@ main{flex:1;min-height:0}
 #posView{display:grid;grid-template-columns:1fr 450px;gap:16px;padding:16px}
 .left{display:flex;flex-direction:column;min-height:0;overflow:auto;padding-right:4px}
 h3{margin:16px 0 10px;color:var(--muted);font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.12em;display:flex;align-items:center;gap:6px}
+.sec-bar{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:14px 0 9px}
+.sec-bar h3{margin:0}
+.link-add{background:var(--panel2);color:var(--text);border:1px solid var(--line);border-radius:99px;padding:5px 12px;font:inherit;font-size:12.5px;font-weight:700;cursor:pointer;display:inline-flex;align-items:center;gap:5px;transition:border-color .2s,background .2s,transform .15s}
+.link-add .vi{width:15px;height:15px;color:var(--orange)}
+.link-add:hover{border-color:var(--orange);transform:translateY(-1px)}
 .searchbar{display:flex;gap:10px}
 .search-wrap{flex:1;position:relative;display:flex;align-items:center}
 .search-wrap .vi{position:absolute;left:15px;color:var(--muted);width:20px;height:20px;pointer-events:none}
@@ -67,15 +73,19 @@ input:focus,select:focus{border-color:var(--accent-t);box-shadow:0 0 0 4px var(-
 input::placeholder{color:var(--muted)}
 .searchbar input{width:100%;font-size:18px;padding:13px 16px 13px 44px}
 .quick{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
-.qbtn{background:var(--panel);border:1px solid var(--line);color:var(--text);border-radius:18px;padding:14px 10px;font:inherit;font-weight:700;font-size:15.5px;cursor:pointer;min-height:104px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;transition:transform .18s cubic-bezier(.3,1.7,.5,1),border-color .2s,box-shadow .2s;animation:pop .4s cubic-bezier(.3,1.6,.5,1) backwards}
+.qcard{position:relative;animation:pop .4s cubic-bezier(.3,1.6,.5,1) backwards}
+.qbtn{width:100%;height:100%;background:var(--panel);border:1px solid var(--line);color:var(--text);border-radius:18px;padding:14px 10px;font:inherit;font-weight:700;font-size:15.5px;cursor:pointer;min-height:104px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;transition:transform .18s cubic-bezier(.3,1.7,.5,1),border-color .2s,box-shadow .2s}
 .qbtn .em{width:48px;height:48px;border-radius:15px;display:grid;place-items:center;background:var(--tint1);color:var(--text);margin-bottom:4px;transition:transform .25s cubic-bezier(.3,1.8,.5,1)}
 .qbtn .em .pi{width:34px;height:34px}
-.qbtn:nth-child(3n+2) .em{background:var(--tint2)}.qbtn:nth-child(3n+3) .em{background:var(--tint3)}
+.qcard:nth-child(3n+2) .qbtn .em{background:var(--tint2)}.qcard:nth-child(3n+3) .qbtn .em{background:var(--tint3)}
 .qbtn small{color:var(--muted);font-weight:600;font-size:13px}
-.qbtn:hover{border-color:var(--accent-t);transform:translateY(-4px);box-shadow:var(--shadow)}
-.qbtn:hover .em{transform:scale(1.08) rotate(-4deg)}
-.qbtn:active{transform:scale(.95)}
-.qbtn.free{border:1.5px dashed var(--accent-t);background:transparent}
+.qcard:hover .qbtn{border-color:var(--accent-t);transform:translateY(-3px);box-shadow:var(--shadow)}
+.qcard:hover .qbtn .em{transform:scale(1.08) rotate(-4deg)}
+.qbtn:active{transform:scale(.96)}
+.qdel{position:absolute;top:7px;right:7px;width:22px;height:22px;border-radius:50%;border:1px solid var(--line);background:var(--panel2);color:var(--muted);font-size:11px;font-weight:800;line-height:1;display:grid;place-items:center;cursor:pointer;opacity:.55;transition:opacity .18s,background .18s,color .18s,border-color .18s,transform .15s;z-index:2}
+.qcard:hover .qdel{opacity:1;transform:translateY(-3px)}
+.qdel:hover{background:var(--bad)!important;border-color:var(--bad)!important;color:#fff!important;opacity:1!important}
+.qempty{grid-column:1/-1;color:var(--muted);font-size:14px;padding:16px;border:1px dashed var(--line);border-radius:14px;text-align:center}
 @keyframes pop{from{opacity:0;transform:scale(.88) translateY(10px)}}
 .results{display:grid;grid-template-columns:repeat(auto-fill,minmax(215px,1fr));gap:10px;padding-bottom:10px}
 .pcard{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:12px 12px 12px 66px;cursor:pointer;text-align:left;color:var(--text);font:inherit;position:relative;min-height:84px;transition:transform .15s cubic-bezier(.3,1.7,.5,1),border-color .2s,box-shadow .2s;animation:pop .3s ease backwards}
@@ -198,10 +208,14 @@ tr.rowlow td{background:var(--tint2)}tr.rowout td{background:rgba(229,56,79,.1)}
   <main id="posView">
     <section class="left">
       <div class="searchbar">
-        <div class="search-wrap"><span data-ic="search"></span><input id="search" placeholder="Buscar por nombre, código o categoría… (F1)" autocomplete="off"></div>
+        <div class="search-wrap"><span data-ic="search"></span><input id="search" placeholder="Buscar por nombre, código o categoría…" autocomplete="off"></div>
+        <button class="btn" id="btnFreeAmt" title="Cobrar un monto suelto en el momento"><span data-ic="plus"></span>Monto libre</button>
         <button class="btn primary" id="btnCam"><span data-ic="scan"></span>Escanear con cámara</button>
       </div>
-      <h3>Acceso rápido</h3>
+      <div class="sec-bar">
+        <h3>Acceso rápido</h3>
+        <button class="link-add" id="btnAddQuick" type="button"><span data-ic="plus"></span>Agregar acceso rápido</button>
+      </div>
       <div id="quick" class="quick"></div>
       <h3 id="resultsTitle">Productos</h3>
       <div id="results" class="results"></div>
@@ -222,7 +236,11 @@ tr.rowlow td{background:var(--tint2)}tr.rowout td{background:rgba(229,56,79,.1)}
     <div id="adminBody"></div>
   </main>
 </div>
-<footer class="credit">Creado por <a href="https://abrilpoggio.github.io/TheWebLab/" target="_blank" rel="noopener">Abril Poggio · TheWebLab</a></footer>
+<footer class="credit">
+  <span>¿Necesitás ayuda? <a href="https://wa.me/5493447535132?text=Hola!%20Necesito%20ayuda%20con%20Vendify." target="_blank" rel="noopener">Soporte por WhatsApp</a></span>
+  <span class="dot">·</span>
+  <span>Creado por <a href="https://abrilpoggio.github.io/TheWebLab/" target="_blank" rel="noopener">TheWebLab</a></span>
+</footer>
 <div id="modalRoot"></div>
 <div id="toasts"></div>
 <script>
@@ -512,6 +530,11 @@ function createApi(store, license) {
       if (p) { p.active = false; store.save(); } // baja lógica: conserva el historial de ventas
       return { ok: true };
     },
+    'products:unquick'(id) {
+      need(); const p = d().products.find(x => x.id === id);
+      if (p) { p.quick = false; store.save(); }
+      return { ok: true };
+    },
     'products:bulkPrice'({ category, percent, roundTo }) {
       need(); const pc = num(percent);
       if (!pc || pc <= -100) throw new Error('Porcentaje inválido');
@@ -576,6 +599,8 @@ const UI_ICON = {
   spark: sv('<path d="M12 3v3M12 18v3M3 12h3M18 12h3M6.3 6.3l2.1 2.1M15.6 15.6l2.1 2.1M17.7 6.3l-2.1 2.1M8.4 15.6l-2.1 2.1"/><circle cx="12" cy="12" r="3"/>'),
   download: sv('<path d="M12 4v11m0 0-4-4m4 4 4-4"/><path d="M4 18.5v.5a1.5 1.5 0 0 0 1.5 1.5h13a1.5 1.5 0 0 0 1.5-1.5v-.5"/>'),
   bolt: sv('<path d="M13 2.5 5.5 13h5.8L10.5 21.5 18.5 11h-5.8z"/>'),
+  plus: sv('<path d="M12 5v14M5 12h14"/>'),
+  chat: sv('<path d="M21 11.5a8.4 8.4 0 0 1-12.5 7.3L3 20.5l1.8-5.3A8.4 8.4 0 1 1 21 11.5z"/>'),
 };
 
 /* Ilustraciones de productos (estilo sticker duotono a juego con el logo Vendify; trazos en azul marino #13254E) */
@@ -794,7 +819,7 @@ async function boot() {
     <input id="licKey" placeholder="XXXX-XXXX-XXXX-XXXX" autocomplete="off" maxlength="19" autofocus>
     <div class="err-t" id="licErr"></div>
     <div class="row" style="margin-top:14px"><button class="btn primary" id="licBtn" style="width:100%;font-size:20px">Activar</button></div>
-    <div class="credit">Creado por <a href="https://abrilpoggio.github.io/TheWebLab/" target="_blank" rel="noopener">Abril Poggio · TheWebLab</a></div></div>`;
+    <div class="credit">¿Necesitás ayuda? <a href="https://wa.me/5493447535132?text=Hola!%20Necesito%20activar%20mi%20licencia%20de%20Vendify." target="_blank" rel="noopener">Soporte por WhatsApp</a> · Creado por <a href="https://abrilpoggio.github.io/TheWebLab/" target="_blank" rel="noopener">TheWebLab</a></div></div>`;
   const go = async () => {
     try { const r = await call('license:activate', $('#licKey').value); if (r.ok) { box.classList.add('hidden'); startApp(); } else $('#licErr').textContent = 'Clave incorrecta para este equipo.'; }
     catch (e) { $('#licErr').textContent = e.message; }
@@ -852,12 +877,13 @@ async function askPriceFor(p) {
   const v = r && pnum(r.price); if (v > 0) addProduct(p, v);
 }
 async function addFree() {
-  const r = await promptModal({ title: 'Monto libre / Varios', fields: [
+  const r = await promptModal({ title: 'Cobrar monto libre', fields: [
     { name: 'price', label: 'Monto ($)', type: 'number', step: 'any', big: true, required: true },
-    { name: 'name', label: 'Descripción (opcional)', value: 'Varios' }], ok: 'Agregar' });
+    { name: 'name', label: 'Descripción (opcional)', value: 'Varios' }], ok: 'Agregar al ticket' });
   const v = r && pnum(r.price);
   if (v > 0) { S.cart.push({ key: Math.random().toString(36).slice(2), pid: null, name: (r.name || 'Varios').trim() || 'Varios', price: v, qty: 1, fresh: true }); beep(); renderCart(); }
 }
+$('#btnFreeAmt').addEventListener('click', addFree);
 function renderCart() {
   const el = $('#cart');
   el.innerHTML = S.cart.length ? S.cart.map(l => `<div class="line${l.fresh ? ' new' : ''}" data-k="${l.key}">
@@ -882,12 +908,63 @@ $('#btnClear').addEventListener('click', () => { S.cart = []; renderCart(); $('#
 
 /* ===== Productos: acceso rápido + búsqueda ===== */
 function renderQuick() {
-  $('#quick').innerHTML = S.products.filter(p => p.quick).map(p =>
-    `<button class="qbtn" data-id="${p.id}"><span class="em">${prodIcon(p)}</span><span class="ql">${esc(p.name)}</span><small>${p.askPrice ? 'Ingresar monto' : money(p.price)}</small></button>`).join('')
-    + `<button class="qbtn free" id="qFree"><span class="em">${PROD_ICON.tag}</span><span class="ql">Monto libre / Varios</span><small>F8</small></button>`;
-  $('#qFree').addEventListener('click', addFree);
+  const qlist = S.products.filter(p => p.quick);
+  $('#quick').innerHTML = qlist.length
+    ? qlist.map(p => `<div class="qcard"><button class="qbtn" type="button" data-id="${p.id}"><span class="em">${prodIcon(p)}</span><span class="ql">${esc(p.name)}</span><small>${p.askPrice ? 'Ingresar monto' : money(p.price)}</small></button><button class="qdel" type="button" data-qdel="${p.id}" title="Quitar de acceso rápido" aria-label="Quitar ${esc(p.name)} de acceso rápido">✕</button></div>`).join('')
+    : `<div class="qempty">Todavía no hay botones rápidos. Tocá <b>+ Agregar acceso rápido</b> para crear uno.</div>`;
 }
-$('#quick').addEventListener('click', e => { const b = e.target.closest('.qbtn[data-id]'); if (b) addProduct(S.products.find(p => p.id == b.dataset.id)); });
+$('#quick').addEventListener('click', async e => {
+  const del = e.target.closest('[data-qdel]');
+  if (del) {
+    e.stopPropagation();
+    const p = S.products.find(x => x.id == del.dataset.qdel);
+    if (!p) return;
+    // Doble confirmación antes de quitar un acceso rápido
+    const ok1 = await confirmModal('Quitar acceso rápido', `¿Querés quitar "${p.name}" de tus botones de Acceso Rápido?`, 'Sí, continuar');
+    if (!ok1) return;
+    const ok2 = await confirmModal('Confirmar eliminación (2/2)', `Confirmá por segunda vez: ¿seguro que querés sacar "${p.name}" de Acceso Rápido?`, 'Quitar definitivamente');
+    if (!ok2) return;
+    await call('products:unquick', p.id);
+    await loadProducts(); renderResults();
+    toast(`Se quitó "${p.name}" de Acceso Rápido`);
+    return;
+  }
+  const b = e.target.closest('.qbtn[data-id]');
+  if (b) addProduct(S.products.find(p => p.id == b.dataset.id));
+});
+
+$('#btnAddQuick').addEventListener('click', () => {
+  if (modalOpen()) return;
+  const m = openModal(`<h2>${UI_ICON.plus} Nuevo acceso rápido</h2>
+    <p style="margin:0 0 12px;color:var(--muted);font-size:14.5px">Creá un botón directo para productos sin código (pan, caramelos, hielo, bolsas, carga virtual, etc.).</p>
+    <form id="qf">
+      <label class="f">Nombre del botón *</label>
+      <input type="text" name="name" placeholder="Ej: Facturas, Hielo, Fotocopia…" required autocomplete="off">
+      <label class="f">Tipo de cobro</label>
+      <select name="mode" id="qMode">
+        <option value="fixed">Precio fijo (se agrega en 1 clic)</option>
+        <option value="ask">Pedir el monto al cobrar (ej. Carga Virtual)</option>
+      </select>
+      <div id="qPriceWrap">
+        <label class="f">Precio de venta ($) *</label>
+        <input type="number" step="any" min="0" name="price" class="big-input" placeholder="0">
+      </div>
+      <div class="row"><button type="button" class="btn" data-close>Cancelar</button><button class="btn primary">Agregar a Acceso Rápido</button></div>
+    </form>`);
+  const nameInp = $('[name=name]', m.el), modeSel = $('#qMode', m.el), pw = $('#qPriceWrap', m.el), priceInp = $('[name=price]', m.el);
+  nameInp.focus();
+  modeSel.addEventListener('change', () => { pw.classList.toggle('hidden', modeSel.value === 'ask'); });
+  $('#qf', m.el).addEventListener('submit', async ev => {
+    ev.preventDefault();
+    const ask = modeSel.value === 'ask';
+    const price = ask ? 0 : pnum(priceInp.value);
+    if (!ask && !(price > 0)) { toast('Ingresá un precio mayor a 0', 'warn'); priceInp.focus(); return; }
+    try {
+      await call('products:save', { name: nameInp.value.trim(), category: 'Sueltos', cost: 0, price, stock: null, minStock: 0, quick: true, askPrice: ask });
+      m.close(); await loadProducts(); toast('Acceso rápido agregado', 'ok');
+    } catch (er) { toast(er.message, 'err', 4000); }
+  });
+});
 function searchProducts(q) {
   const t = norm(q).trim().split(/\s+/).filter(Boolean);
   if (!t.length) return S.products.filter(p => !p.quick).slice(0, 24);
@@ -1314,8 +1391,7 @@ function productForm(p = {}, onSaved) {
     <div><label class="f">Precio de venta *</label><input type="number" step="any" min="0" name="price" value="${p.price ?? ''}"></div>
     <div><label class="f">Stock actual (opcional, vacío = sin control)</label><input type="number" step="any" name="stock" value="${p.stock ?? ''}"></div>
     <div><label class="f">Avisar reposición con (opcional, 0 = sin alerta)</label><input type="number" step="any" min="0" name="minStock" value="${p.minStock ?? 0}"></div></div>
-    <label class="f"><input type="checkbox" name="quick" ${p.quick ? 'checked' : ''}> Botón de acceso rápido en la caja</label>
-    <label class="f"><input type="checkbox" name="askPrice" ${p.askPrice ? 'checked' : ''}> Pedir el monto al vender (ej. Carga Virtual)</label>
+    <label class="f"><input type="checkbox" name="quick" ${p.quick ? 'checked' : ''}> Mostrar también en Acceso Rápido de la caja</label>
     <div class="row"><button type="button" class="btn" data-close>Cancelar</button><button class="btn primary">Guardar</button></div></form>`);
   const codeInp = $('[name=code]', m.el), nameInp = $('[name=name]', m.el);
   // Si viene con código pre-cargado enfocamos Nombre; si es nuevo, enfocamos Código para pasar pistola directo
@@ -1332,7 +1408,7 @@ function productForm(p = {}, onSaved) {
   });
   $('#pf', m.el).addEventListener('submit', async e => {
     e.preventDefault(); const f = new FormData(e.target); const o = { id: p.id };
-    for (const [k, v] of f.entries()) o[k] = v; o.quick = f.has('quick'); o.askPrice = f.has('askPrice');
+    for (const [k, v] of f.entries()) o[k] = v; o.quick = f.has('quick'); o.askPrice = !!p.askPrice;
     try {
       const r = await call('products:save', o);
       m.close(); toast('Producto guardado', 'ok');
@@ -1390,7 +1466,10 @@ async function tabSettings() {
     <div class="row"><button class="btn primary">Guardar cambios</button></div></form></div>
   <div class="panel"><h3>Datos y licencia</h3><p>ID de máquina: <b>${esc(lic.machineId)}</b> — ✔ Activado</p>
     <p style="color:var(--muted)">Los datos de prueba (ventas de ejemplo) sirven para probar las estadísticas. Cuando empieces a usar el sistema de verdad, borralos. Los productos se conservan.</p>
-    <button class="btn danger" id="clrDemo">${UI_ICON.trash} Borrar ventas y cierres de prueba</button></div></div>`;
+    <button class="btn danger" id="clrDemo">${UI_ICON.trash} Borrar ventas y cierres de prueba</button></div>
+  <div class="panel"><h3>Soporte y ayuda</h3>
+    <p style="color:var(--muted)">¿Tenés alguna duda sobre cómo usar Vendify o necesitás activar otra computadora?</p>
+    <a class="btn accent" href="https://wa.me/5493447535132?text=Hola!%20Tengo%20una%20consulta%20sobre%20Vendify." target="_blank" rel="noopener">${UI_ICON.chat} Escribir a soporte por WhatsApp</a></div></div>`;
   $('#sf').addEventListener('submit', async e => {
     e.preventDefault(); const o = Object.fromEntries(new FormData(e.target));
     try { await call('settings:save', o); $('#shopName').textContent = o.shopName; toast('Configuración guardada', 'ok'); } catch (er) { toast(er.message, 'err', 4000); }
