@@ -90,14 +90,18 @@ async function startApp() {
 }
 async function loadProducts() { S.products = await call('products:list'); renderQuick(); }
 
-/* ===== Tema ===== */
-const THEMES = ['theme-vendify', 'theme-dark', 'theme-contrast'];
-function applyTheme(t) { document.body.classList.remove(...THEMES); document.body.classList.add(t); localStorage.setItem('theme5', t); if (S.view !== 'pos') renderAdmin(); }
-applyTheme(THEMES.includes(localStorage.getItem('theme5')) ? localStorage.getItem('theme5') : 'theme-vendify');
-$('#btnTheme').addEventListener('click', () => { const cur = THEMES.findIndex(t => document.body.classList.contains(t)); applyTheme(THEMES[(cur + 1) % THEMES.length]); });
-
+/* ===== Tema (claro <-> noche azul) ===== */
+const THEMES = ['theme-vendify', 'theme-dark'];
+function applyTheme(t) {
+  document.body.classList.remove(...THEMES, 'theme-contrast'); document.body.classList.add(t); localStorage.setItem('theme5', t);
+  const bt = $('#btnTheme');
+  if (bt) { bt.innerHTML = t === 'theme-dark' ? UI_ICON.sun : UI_ICON.theme; bt.title = t === 'theme-dark' ? 'Cambiar a modo día' : 'Cambiar a modo noche'; }
+  if (S.view !== 'pos') renderAdmin();
+}
 /* ===== Iconos estáticos + confetti ===== */
 $$('[data-ic]').forEach(el => { el.outerHTML = UI_ICON[el.dataset.ic] || ''; });
+applyTheme(THEMES.includes(localStorage.getItem('theme5')) ? localStorage.getItem('theme5') : 'theme-vendify');
+$('#btnTheme').addEventListener('click', () => applyTheme(document.body.classList.contains('theme-dark') ? 'theme-vendify' : 'theme-dark'));
 function confetti() {
   if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
   const c = document.createElement('canvas'); c.id = 'confetti'; c.width = innerWidth; c.height = innerHeight; document.body.appendChild(c);

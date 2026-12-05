@@ -16,14 +16,6 @@ body.theme-dark{
   --tint1:rgba(141,180,240,.18);--tint2:rgba(253,124,26,.2);--tint3:rgba(255,255,255,.1);
   --glass:rgba(18,30,68,.85);--shadow:0 10px 30px rgba(0,0,0,.4);--glow:rgba(63,111,216,.4)
 }
-body.theme-contrast{
-  --bg:#000;--panel:#0a0a0a;--panel2:#161616;--line:#fff;--text:#fff;--muted:#e6e6e6;
-  --accent:#ffe600;--accent-t:#ffe600;--orange:#ffb000;--sky:#8db4f0;--on-accent:#000;
-  --ok:#00ff6a;--warn:#ffb000;--bad:#ff4040;--price:#fff;--change:#00ff6a;
-  --cash:#0b8a47;--mp:#1d5bd6;--card:#c4410f;--on-cash:#fff;
-  --tint1:rgba(255,255,255,.15);--tint2:rgba(255,230,0,.2);--tint3:rgba(255,255,255,.15);
-  --glass:#0a0a0a;--shadow:none;--glow:transparent
-}
 *{box-sizing:border-box}html,body{margin:0}
 html{height:100%;scrollbar-width:none}html::-webkit-scrollbar{display:none}
 body{min-height:100%;background:var(--bg);color:var(--text);font:16px/1.4 "Jakarta","Segoe UI",system-ui,sans-serif;overflow-y:auto;overflow-x:hidden;scrollbar-width:none;position:relative}
