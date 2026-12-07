@@ -337,31 +337,32 @@ async function getZbarScanner() {
   return zbarScannerPromise;
 }
 
-async function decodeCanvasOrVideo(source, workCanvas, filters = ['none', 'contrast(2.6) brightness(1.06) grayscale(1)']) {
+async function decodeCanvasOrVideo(source, workCanvas, filters = ['none', 'contrast(2.6) brightness(1.06) grayscale(1)'], { detailed = false, useMl = true } = {}) {
   const sw = source.videoWidth || source.naturalWidth || source.width;
   const sh = source.videoHeight || source.naturalHeight || source.height;
   if (!sw || !sh) return null;
+  const wrapHit = (code, reliable = true, score = 1) => (detailed ? { code, reliable, score } : code);
 
   // 1) BarcodeDetector nativo de Chromium/Edge/Windows si existe
   if ('BarcodeDetector' in window) {
     try {
       window._bd = window._bd || new BarcodeDetector({ formats: ['ean_13', 'ean_8', 'upc_a', 'upc_e', 'code_128', 'code_39', 'qr_code'] });
       const hits = await window._bd.detect(source);
-      if (hits && hits.length && hits[0].rawValue) return hits[0].rawValue;
+      if (hits && hits.length && hits[0].rawValue) return wrapHit(hits[0].rawValue);
     } catch (e) {}
   }
 
   const g = workCanvas.getContext('2d', { willReadFrequently: true });
   workCanvas.width = sw; workCanvas.height = sh;
 
-  // 2) ZBar WASM (lee códigos inclinados, curvos o de webcam sin foco) con pasada normal + alto contraste
+  // 2) ZBar WASM con pasada normal + alto contraste
   const sc = await getZbarScanner();
   if (sc) {
     for (const flt of filters) {
       g.save(); g.filter = flt; g.drawImage(source, 0, 0, sw, sh); g.restore();
       const syms = await window.zbarWasm.scanImageData(g.getImageData(0, 0, sw, sh), sc);
       const valid = syms.find(s => s.decode());
-      if (valid) return valid.decode();
+      if (valid) return wrapHit(valid.decode());
     }
   }
 
@@ -371,7 +372,15 @@ async function decodeCanvasOrVideo(source, workCanvas, filters = ['none', 'contr
       window._zx = window._zx || (() => { const h = new Map(); h.set(ZXing.DecodeHintType.TRY_HARDER, true); return new ZXing.BrowserMultiFormatReader(h); })();
       g.filter = 'contrast(2.4) grayscale(1)'; g.drawImage(source, 0, 0, sw, sh);
       const r = await window._zx.decodeFromCanvas(workCanvas);
-      if (r && r.getText()) return r.getText();
+      if (r && r.getText()) return wrapHit(r.getText());
+    } catch (e) {}
+  }
+
+  // 4) Decodificador ML 1D para envases cilíndricos (EAN-8 / EAN-13) y webcams sin foco macro / a contraluz
+  if (useMl && window.decodeCurvedOrBlurryEan) {
+    try {
+      const ml = window.decodeCurvedOrBlurryEan(source);
+      if (ml && ml.code) return wrapHit(ml.code, ml.score >= 0.82, ml.score);
     } catch (e) {}
   }
   return null;
@@ -391,7 +400,7 @@ function openCamScanner({ single = false, title = 'Escanear con cámara', onCode
     <p class="cam-msg" style="color:var(--muted);margin:10px 0 0">Iniciando cámara HD…</p>
     <div class="row"><button class="btn primary" data-close>${single ? 'Cancelar (Esc)' : 'Listo (Esc)'}</button></div>`, { wide: false, onClose: stop });
   const vid = $('#camVid', m.el), msg = $('.cam-msg', m.el), sel = $('#camSel', m.el), bar = $('#camBar', m.el);
-  let last = '', lastAt = 0, pass = 0;
+  let last = '', lastAt = 0, pass = 0, pendingCode = '', pendingAt = 0;
 
   async function startStream(deviceId) {
     if (stream) stream.getTracks().forEach(t => t.stop());
@@ -409,30 +418,32 @@ function openCamScanner({ single = false, title = 'Escanear con cámara', onCode
     } catch (e) {}
     await vid.play().catch(() => {});
     if (msg) msg.textContent = single
-      ? 'Centrá el código dentro del recuadro (a 15–25 cm con buena luz).'
-      : 'Apuntá al código de barras o QR dentro del recuadro. Podés escanear varios seguidos.';
+      ? 'Centrá el código a 15–20 cm con luz de frente (evitá contraluz de ventanas).'
+      : 'Apuntá al código a 15–20 cm con luz de frente (evitá contraluz). Podés escanear varios seguidos.';
   }
 
   async function loop() {
     if (!alive) return;
     try {
       if (vid.readyState >= 2) {
-        // Alternamos pasadas rápidas de contraste para captar envases curvos, con brillo o poco foco
-        const filters = pass++ % 2 === 0
+        const p = pass++;
+        const filters = p % 2 === 0
           ? ['none', 'contrast(2.8) brightness(1.05) grayscale(1)']
           : ['contrast(2.0) grayscale(1)', 'contrast(3.4) brightness(1.08) grayscale(1)'];
-        const code = await decodeCanvasOrVideo(vid, workCanvas, filters);
-        if (code && alive) {
+        const hit = await decodeCanvasOrVideo(vid, workCanvas, filters, { detailed: true, useMl: p % 2 === 1 });
+        if (hit && hit.code && alive) {
           const t = Date.now();
-          if (code !== last || t - lastAt > 2000) {
-            last = code; lastAt = t;
-            if (single) { beep(1040, .09); m.close(); onCode && onCode(code); return; }
-            if (onCode && onCode(code, m) && msg) msg.textContent = '✔ Agregado: ' + code;
+          const confirmed = hit.reliable || (hit.code === pendingCode && t - pendingAt < 1800);
+          pendingCode = hit.code; pendingAt = t;
+          if (confirmed && (hit.code !== last || t - lastAt > 2000)) {
+            last = hit.code; lastAt = t; pendingCode = '';
+            if (single) { beep(1040, .09); m.close(); onCode && onCode(hit.code); return; }
+            if (onCode && onCode(hit.code, m) && msg) msg.textContent = '✔ Agregado: ' + hit.code;
           }
         }
       }
     } catch (e) {}
-    if (alive) timer = setTimeout(loop, 110);
+    if (alive) timer = setTimeout(loop, 90);
   }
 
   (async () => {
