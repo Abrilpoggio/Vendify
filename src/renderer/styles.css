@@ -189,4 +189,29 @@ tr.rowlow td{background:var(--tint2)}tr.rowout td{background:rgba(229,56,79,.1)}
 .err-t{color:var(--bad);font-weight:700;min-height:24px;margin-top:8px}
 #confetti{position:fixed;inset:0;pointer-events:none;z-index:300}
 @media (max-width:1500px){.clock{display:none}.shop{display:none}}
+@media (max-width:960px){
+  #app{height:auto;min-height:100dvh}
+  header{flex-wrap:wrap;padding:10px 12px;gap:8px}
+  .brand img{height:44px}
+  #mainNav{order:3;width:100%;overflow-x:auto;scrollbar-width:none}
+  #mainNav::-webkit-scrollbar{display:none}
+  #mainNav button{padding:8px 12px;font-size:14.5px}
+  #posView{grid-template-columns:1fr;padding:12px;gap:14px}
+  .left{overflow:visible;padding-right:0}
+  .searchbar{flex-wrap:wrap;gap:8px}
+  .search-wrap{flex:1 1 100%}
+  .searchbar input{font-size:16px;padding:12px 14px 12px 42px}
+  .searchbar .btn{flex:1 1 auto;padding:10px 12px;font-size:14.5px}
+  .quick{grid-template-columns:repeat(auto-fill,minmax(115px,1fr))}
+  .results{grid-template-columns:repeat(auto-fill,minmax(165px,1fr))}
+  .right{border-radius:18px}
+  .totalbox strong{font-size:42px}
+  #adminView{padding:12px;overflow:visible}
+  #adminBody{overflow:visible;padding-right:0}
+  .panels,.grid2{grid-template-columns:1fr}
+  .tw{max-height:none}
+  .modal,.modal.wide,#license .box{min-width:0;width:94vw;padding:18px}
+  .change strong{font-size:52px}
+  .camwrap video{width:100%}
+}
 @media (prefers-reduced-motion:reduce){*,body::before,body::after{animation:none!important;transition:none!important}}
