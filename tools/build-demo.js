@@ -46,11 +46,13 @@ let html = R('renderer/index.html').split('assets/logo.png').join(logoUri)
   .replace(/<meta http-equiv="Content-Security-Policy"[^>]*>/, '')
   .replace('<link rel="stylesheet" href="styles.css">', `<style>${R('renderer/styles.css').replace('vendor/jakarta.woff2', font)}</style>`)
   .replace(/<body([^>]*)>/, `<body$1><div style="background:#fd7c1a;color:#fff;text-align:center;font:600 12.5px Jakarta,sans-serif;padding:5px 12px;display:flex;justify-content:center;align-items:center;gap:14px;flex-wrap:wrap"><span>DEMO interactiva — los datos quedan solo en tu navegador.</span><a href="./" style="color:#13254e;background:#fff;padding:2px 10px;border-radius:99px;font-weight:800;text-decoration:none">← Volver a la web / Comprar licencia</a></div>`)
-  .replace(/<script src="vendor\/zbar\.min\.js"><\/script>\s*<script src="vendor\/zxing\.min\.js"><\/script>\s*<script src="ean-ml\.js"><\/script>\s*<script src="icons\.js"><\/script>\s*<script src="app\.js"><\/script>\s*<script src="admin\.js"><\/script>/, () =>
+  .replace(/<script src="vendor\/zbar\.min\.js"><\/script>\s*<script src="vendor\/zxing\.min\.js"><\/script>\s*<script src="ean-ml\.js"><\/script>\s*<script src="qr-svg\.js"><\/script>\s*<script src="phone-scanner\.js"><\/script>\s*<script src="icons\.js"><\/script>\s*<script src="app\.js"><\/script>\s*<script src="admin\.js"><\/script>/, () =>
     `<script>${safe(shim)}${safe(wrap('db', R('db.js')))}${safe(wrap('api', R('api.js')))}__boot();</script>
 <script>${safe(fs.readFileSync(path.join(__dirname, '..', 'src/renderer/vendor/zbar.min.js'), 'utf8'))}</script>
 <script>${safe(fs.readFileSync(path.join(__dirname, '..', 'src/renderer/vendor/zxing.min.js'), 'utf8'))}</script>
 <script>${safe(R('renderer/ean-ml.js'))}</script>
+<script>${safe(R('renderer/qr-svg.js'))}</script>
+<script>${safe(R('renderer/phone-scanner.js').split('assets/logo.png').join(logoUri).replace('url(vendor/jakarta.woff2)', `url(${font})`))}</script>
 <script>${safe(R('renderer/icons.js'))}</script>
 <script>${safe(R('renderer/app.js').split('assets/logo.png').join(logoUri))}</script>
 <script>${safe(R('renderer/admin.js'))}</script>`);

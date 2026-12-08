@@ -7,4 +7,10 @@ contextBridge.exposeInMainWorld('native', {
     return r.data;
   },
   saveCsv: (name, content) => ipcRenderer.invoke('saveCsv', name, content),
+  phoneStart: ip => ipcRenderer.invoke('phone:start', ip),
+  phoneStop: () => ipcRenderer.invoke('phone:stop'),
+  phoneSetIp: ip => ipcRenderer.invoke('phone:setIp', ip),
+  phoneStatus: () => ipcRenderer.invoke('phone:status'),
+  onPhoneScan: fn => ipcRenderer.on('phone:scan', (_e, data) => fn(data)),
+  onPhoneStatus: fn => ipcRenderer.on('phone:status', (_e, data) => fn(data)),
 });

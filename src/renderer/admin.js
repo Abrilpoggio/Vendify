@@ -122,7 +122,8 @@ function productForm(p = {}, onSaved) {
   const m = openModal(`<h2>${p.id ? 'Editar' : 'Nuevo'} producto</h2><form id="pf">
     <label class="f">Código de barras / QR (vacío = autogenerado)</label>
     <div style="display:flex;gap:8px"><input type="text" name="code" value="${esc(p.code || '')}" placeholder="Pasá el lector, escaneá o dejalo vacío…" autocomplete="off" style="flex:1">
-      <button type="button" class="btn primary" id="pfScan" style="white-space:nowrap">${UI_ICON.scan} Escanear</button></div>
+      <button type="button" class="btn primary" id="pfScan" style="white-space:nowrap">${UI_ICON.scan} Cámara PC</button>
+      <button type="button" class="btn" id="pfPhone" style="white-space:nowrap" title="Escanear código con el celular">${UI_ICON.phone} Celular</button></div>
     <label class="f">Nombre *</label><input type="text" name="name" value="${esc(p.name || '')}" required>
     <label class="f">Categoría</label><input type="text" name="category" list="catl" value="${esc(p.category || '')}" placeholder="Elegí o escribí una categoría…"><datalist id="catl">${cats.map(c => `<option value="${esc(c)}">`).join('')}</datalist>
     <div class="grid2"><div><label class="f">Precio de costo (opcional)</label><input type="number" step="any" min="0" name="cost" value="${p.cost ?? 0}"></div>
@@ -143,6 +144,14 @@ function productForm(p = {}, onSaved) {
       single: true, title: 'Escanear código del producto',
       onCode: code => { codeInp.value = code; toast('✔ Código capturado: ' + code, 'ok'); nameInp.focus(); },
     });
+  });
+  $('#pfPhone', m.el).addEventListener('click', () => {
+    if (S.phone && S.phone.connected) {
+      toast('✔ Tu celular ya está conectado: escaneá el producto y el código se completará acá.', 'ok', 3400);
+      codeInp.focus();
+    } else {
+      openPhoneScannerModal();
+    }
   });
   $('#pf', m.el).addEventListener('submit', async e => {
     e.preventDefault(); const f = new FormData(e.target); const o = { id: p.id };

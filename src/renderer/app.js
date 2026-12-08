@@ -59,10 +59,17 @@ const confirmModal = (title, text, ok = 'Confirmar') => new Promise(res => {
 });
 
 /* ===== Estado ===== */
-const S = { products: [], cart: [], view: 'pos', adminTab: 'stats' };
+const S = { products: [], cart: [], view: 'pos', adminTab: 'stats', phone: { running: false, connected: false, scanCount: 0 } };
 
 /* ===== Licencia ===== */
 async function boot() {
+  if (new URLSearchParams(location.search).get('mobile') === '1' && window.mountPhoneScannerPage) {
+    const cfg = await call('config:get');
+    const prods = await call('products:list');
+    try { new BroadcastChannel('vendify-demo-phone').postMessage({ type: 'connected' }); } catch (e) {}
+    window.mountPhoneScannerPage({ mode: 'demo', shopName: cfg.shopName, demoProducts: prods });
+    return;
+  }
   const st = await call('license:status');
   if (st.activated) return startApp();
   const box = $('#license'); box.classList.remove('hidden');
@@ -470,6 +477,183 @@ function openCamScanner({ single = false, title = 'Escanear con cámara', onCode
 $('#btnCam').addEventListener('click', () => {
   if (modalOpen()) return;
   openCamScanner({ onCode: (code, m) => codeScanned(code, { fromCamModal: m }), onAfterClose: () => $('#search').focus() });
+});
+
+/* ===== Celular como lector inalámbrico por Wi-Fi (100% local, sin servidores ni instalar apps) ===== */
+let activePhoneModal = null;
+let demoSimIdx = 0;
+
+function updatePhoneBadge(st) {
+  if (!st) return;
+  const wasConnected = S.phone && S.phone.connected;
+  S.phone = st;
+  const btn = $('#btnPhone'), lbl = $('#phoneBtnLbl');
+  if (btn && lbl) {
+    btn.classList.toggle('phone-on', !!st.connected);
+    lbl.innerHTML = st.connected ? `<span class="phone-dot"></span> Celular activo` : (st.running ? 'QR activo' : 'Usar celular');
+  }
+  if (!wasConnected && st.connected) {
+    beep(1180, .1);
+    toast(`✔ ${st.deviceLabel || 'Celular'} conectado como lector inalámbrico`, 'ok', 3200);
+  }
+  if (activePhoneModal && activePhoneModal.refreshStatus) activePhoneModal.refreshStatus(st);
+}
+
+function handleIncomingPhoneScan(code) {
+  const clean = String(code || '').trim();
+  if (!clean) return;
+  // 1) Si está abierto el formulario de Nuevo / Editar producto, completamos su campo Código y saltamos a Nombre
+  const pf = $('#modalRoot #pf');
+  if (pf) {
+    if (activePhoneModal) { const pm = activePhoneModal; activePhoneModal = null; pm.close(); }
+    const codeInp = $('[name=code]', pf), nameInp = $('[name=name]', pf);
+    if (codeInp) {
+      codeInp.value = clean;
+      beep(1040, .09);
+      toast('✔ Código recibido del celular: ' + clean, 'ok');
+      nameInp && nameInp.focus();
+      return;
+    }
+  }
+  // 2) En Caja (o incluso con el modal QR abierto probando el primer disparo)
+  const known = S.products.find(x => x.code === clean);
+  if (activePhoneModal) {
+    if (known) {
+      addProduct(known);
+      const feed = $('#phoneLiveFeed', activePhoneModal.el);
+      if (feed) feed.innerHTML = `✔ <b>Recibido recién:</b> ${esc(known.name)} (${known.askPrice ? 'Monto libre' : money(known.price)}) — sumado al ticket`;
+      return;
+    }
+    const pm = activePhoneModal; activePhoneModal = null;
+    codeScanned(clean, { fromCamModal: pm });
+    return;
+  }
+  const added = codeScanned(clean);
+  if (added && S.view !== 'pos' && known) {
+    toast(`✔ Sumado al ticket: ${known.name}`, 'ok');
+  }
+}
+
+if (window.native && window.native.onPhoneScan) {
+  window.native.onPhoneScan(d => d && handleIncomingPhoneScan(d.code));
+  window.native.onPhoneStatus(st => updatePhoneBadge(st));
+} else {
+  try {
+    const bc = new BroadcastChannel('vendify-demo-phone');
+    bc.onmessage = ev => {
+      if (ev.data && ev.data.type === 'connected') updatePhoneBadge({ running: true, connected: true, deviceLabel: 'Celular (Demo)' });
+      if (ev.data && ev.data.type === 'scan') handleIncomingPhoneScan(ev.data.code);
+    };
+  } catch (e) {}
+}
+
+async function openPhoneScannerModal() {
+  if (activePhoneModal) return;
+  const hasNativeBridge = !!(window.native && window.native.phoneStart);
+
+  if (hasNativeBridge) {
+    let st;
+    try {
+      st = await window.native.phoneStart();
+      updatePhoneBadge(st);
+    } catch (err) {
+      toast('No se pudo iniciar el lector Wi-Fi: ' + (err.message || err), 'err', 4000);
+      return;
+    }
+    const m = openModal(`<h2>${UI_ICON.phone} Usar celular como lector inalámbrico</h2>
+      <div class="phone-grid">
+        <div class="qr-card">
+          <div id="phQrBox">${window.makeQrSvg ? window.makeQrSvg(st.url) : ''}</div>
+          <div class="qr-url" id="phUrlTxt">${esc(st.url)}</div>
+          ${st.ips && st.ips.length > 1 ? `<label class="f" style="text-align:left;margin-top:8px">Adaptador de red Wi-Fi</label>
+            <select id="phIpSel">${st.ips.map(ip => `<option value="${esc(ip)}" ${ip === st.ip ? 'selected' : ''}>${esc(ip)}</option>`).join('')}</select>` : ''}
+        </div>
+        <div>
+          <div class="phone-pill ${st.connected ? 'live' : ''}" id="phStatusPill"></div>
+          <ol class="phone-steps">
+            <li>Conectá tu celular al <b>mismo Wi-Fi</b> que esta computadora <i>(100% local: no gasta datos ni requiere instalar ninguna app)</i>.</li>
+            <li>Abrí la cámara del teléfono y <b>escaneá el código QR</b> de la izquierda.</li>
+            <li><i>Solo la primera vez:</i> si el navegador del celu dice «Conexión privada», tocá <b>Opciones avanzadas → Continuar</b> (es tu propia PC en red local).</li>
+          </ol>
+          <div class="phone-feed" id="phoneLiveFeed">Apuntá el celular a cualquier código de barras: cada lectura caerá directo en tu ticket con sonido.</div>
+          <p style="margin:9px 0 0;color:var(--muted);font-size:12.5px">Tip: si Windows te consulta por el Firewall la primera vez, tildá «Redes privadas» y tocá Permitir acceso.</p>
+        </div>
+      </div>
+      <div class="row">
+        <button type="button" class="btn danger" id="phStopBtn">Desconectar lector</button>
+        <button type="button" class="btn primary" data-close>Listo, dejar activo</button>
+      </div>`, { wide: true, onClose: () => { activePhoneModal = null; if (!modalOpen()) $('#search').focus(); } });
+
+    activePhoneModal = m;
+    m.refreshStatus = cur => {
+      const pill = $('#phStatusPill', m.el);
+      if (pill) {
+        pill.className = 'phone-pill' + (cur.connected ? ' live' : '');
+        pill.innerHTML = cur.connected
+          ? `<span class="phone-dot"></span> ¡${esc(cur.deviceLabel || 'Celular')} conectado!${cur.scanCount ? ` · ${cur.scanCount} lecturas` : ' · Ya podés escanear'}`
+          : '⏳ Esperando que escanees el QR con tu celular…';
+      }
+      const qrBox = $('#phQrBox', m.el), urlTxt = $('#phUrlTxt', m.el);
+      if (qrBox && window.makeQrSvg && cur.url) qrBox.innerHTML = window.makeQrSvg(cur.url);
+      if (urlTxt && cur.url) urlTxt.textContent = cur.url;
+    };
+    m.refreshStatus(st);
+
+    const ipSel = $('#phIpSel', m.el);
+    if (ipSel) {
+      ipSel.addEventListener('change', async () => {
+        const next = await window.native.phoneSetIp(ipSel.value);
+        updatePhoneBadge(next);
+      });
+    }
+    $('#phStopBtn', m.el).addEventListener('click', async () => {
+      const stopped = await window.native.phoneStop();
+      updatePhoneBadge(stopped);
+      m.close();
+      toast('Lector celular desconectado');
+    });
+    return;
+  }
+
+  // Modo DEMO web (navegador sin servidor Node local): muestra el QR hacia la vista móvil real + simulador en 1 clic
+  const demoMobileUrl = /^https?:/i.test(location.protocol)
+    ? new URL('?mobile=1', location.href).href
+    : 'https://abrilpoggio.github.io/Vendify/demo.html?mobile=1';
+  const m = openModal(`<h2>${UI_ICON.phone} Usar celular como lector inalámbrico</h2>
+    <div class="phone-grid">
+      <div class="qr-card">
+        <div>${window.makeQrSvg ? window.makeQrSvg(demoMobileUrl) : ''}</div>
+        <div class="qr-url">${esc(demoMobileUrl)}</div>
+      </div>
+      <div>
+        <div class="phone-pill live"><span class="phone-dot"></span> Vista previa en Demo interactiva</div>
+        <p style="margin:10px 0 8px;font-size:14.5px;line-height:1.45">En <b>Vendify para Windows</b>, este código QR conecta tu celular directo con la computadora usando el <b>Wi-Fi del local</b> (100% sin internet, sin servidores externos y sin bajar apps).</p>
+        <ol class="phone-steps">
+          <li><b>Probalo en tu celu ahora:</b> escaneá este QR con tu teléfono para ver y probar la pantalla lectora móvil real con tu cámara trasera.</li>
+          <li><b>Probalo en esta Caja:</b> tocá el botón naranja de abajo para simular cómo cae un producto escaneado desde el celular directo al ticket:</li>
+        </ol>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">
+          <button type="button" class="btn accent" id="phDemoSim">${UI_ICON.bolt} Simular disparo desde el celular</button>
+        </div>
+        <div class="phone-feed" id="phoneLiveFeed">Listo para recibir lecturas del celular.</div>
+      </div>
+    </div>
+    <div class="row"><button type="button" class="btn primary" data-close>Listo (Esc)</button></div>`,
+    { wide: true, onClose: () => { activePhoneModal = null; if (!modalOpen()) $('#search').focus(); } });
+
+  activePhoneModal = m;
+  $('#phDemoSim', m.el).addEventListener('click', () => {
+    const candidates = S.products.filter(p => p.code && !p.quick && !p.askPrice);
+    const pick = candidates.length ? candidates[demoSimIdx++ % candidates.length] : S.products[0];
+    if (!pick) return;
+    updatePhoneBadge({ running: true, connected: true, deviceLabel: 'Celular (Demo)' });
+    handleIncomingPhoneScan(pick.code);
+  });
+}
+
+$('#btnPhone').addEventListener('click', () => {
+  if (modalOpen()) return;
+  openPhoneScannerModal();
 });
 
 /* ===== Cierre de caja ===== */

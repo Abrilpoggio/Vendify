@@ -5,13 +5,14 @@ const fs = require('fs');
 const { Store } = require('./db');
 const { createApi } = require('./api');
 const L = require('./license');
+const { createPhoneBridge } = require('./phone-bridge');
 
 let secret = null;
 try { secret = require('./license-secret'); } catch (e) { /* se informa en pantalla */ }
 
 if (!app.requestSingleInstanceLock()) app.quit();
 
-let win, api;
+let win, api, phoneBridge;
 
 function createLicense() {
   const file = path.join(app.getPath('userData'), 'license.json');
@@ -51,6 +52,18 @@ app.whenReady().then(() => {
   const license = createLicense();
   api = createApi(store, license);
 
+  phoneBridge = createPhoneBridge({
+    userDataDir: app.getPath('userData'),
+    rendererDir: path.join(__dirname, 'renderer'),
+    getStoreData: () => store.data,
+    onScan: payload => {
+      if (win && !win.isDestroyed()) win.webContents.send('phone:scan', payload);
+    },
+    onStatusChange: st => {
+      if (win && !win.isDestroyed()) win.webContents.send('phone:status', st);
+    },
+  });
+
   session.defaultSession.setPermissionRequestHandler((wc, permission, cb) => cb(permission === 'media')); // cámara
   session.defaultSession.setPermissionCheckHandler((wc, permission) => permission === 'media');
 
@@ -61,6 +74,17 @@ app.whenReady().then(() => {
       return { ok: true, data: api.handle(channel, arg) };
     } catch (err) { return { ok: false, error: err.message }; }
   });
+
+  ipcMain.handle('phone:start', async (_e, preferredIp) => {
+    if (!license.isActivated()) throw new Error('Programa no activado');
+    return phoneBridge.start(preferredIp);
+  });
+  ipcMain.handle('phone:stop', async () => phoneBridge.stop());
+  ipcMain.handle('phone:setIp', (_e, ip) => {
+    if (!license.isActivated()) throw new Error('Programa no activado');
+    return phoneBridge.setIp(ip);
+  });
+  ipcMain.handle('phone:status', () => phoneBridge.getStatus());
 
   ipcMain.handle('saveCsv', async (e, name, content) => {
     const r = await dialog.showSaveDialog(win, {
@@ -75,5 +99,6 @@ app.whenReady().then(() => {
   app.on('activate', () => { if (!BrowserWindow.getAllWindows().length) createWindow(); });
 });
 
+app.on('before-quit', () => { if (phoneBridge) phoneBridge.stop(); });
 app.on('second-instance', () => { if (win) { if (win.isMinimized()) win.restore(); win.focus(); } });
 app.on('window-all-closed', () => app.quit());
