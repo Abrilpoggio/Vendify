@@ -2193,6 +2193,20 @@ function updatePhoneBadge(st) {
     toast(`✔ ${st.deviceLabel || 'Celular'} conectado como lector inalámbrico`, 'ok', 3200);
   }
   if (activePhoneModal && activePhoneModal.refreshStatus) activePhoneModal.refreshStatus(st);
+  // Apenas el celular abre la página, cerramos solo el cartel del QR y volvemos a la Caja / formulario
+  if (!wasConnected && st.connected && activePhoneModal) closePhoneModalSoon(900);
+}
+
+function closePhoneModalSoon(delay = 0) {
+  const pm = activePhoneModal;
+  if (!pm) return;
+  const doClose = () => {
+    if (activePhoneModal !== pm) return;
+    activePhoneModal = null;
+    pm.close();
+    if (!modalOpen()) $('#search').focus();
+  };
+  if (delay > 0) setTimeout(doClose, delay); else doClose();
 }
 
 function handleIncomingPhoneScan(code) {
@@ -2211,21 +2225,11 @@ function handleIncomingPhoneScan(code) {
       return;
     }
   }
-  // 2) En Caja (o incluso con el modal QR abierto probando el primer disparo)
+  // 2) En Caja: si el cartel del QR sigue abierto, lo cerramos y el producto cae directo al ticket
   const known = S.products.find(x => x.code === clean);
-  if (activePhoneModal) {
-    if (known) {
-      addProduct(known);
-      const feed = $('#phoneLiveFeed', activePhoneModal.el);
-      if (feed) feed.innerHTML = `✔ <b>Recibido recién:</b> ${esc(known.name)} (${known.askPrice ? 'Monto libre' : money(known.price)}) — sumado al ticket`;
-      return;
-    }
-    const pm = activePhoneModal; activePhoneModal = null;
-    codeScanned(clean, { fromCamModal: pm });
-    return;
-  }
+  if (activePhoneModal) closePhoneModalSoon(0);
   const added = codeScanned(clean);
-  if (added && S.view !== 'pos' && known) {
+  if (added && known && !known.askPrice) {
     toast(`✔ Sumado al ticket: ${known.name}`, 'ok');
   }
 }
