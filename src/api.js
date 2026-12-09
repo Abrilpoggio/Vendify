@@ -59,7 +59,14 @@ function createApi(store, license) {
     },
     'shift:summary'() {
       const s = shiftSales();
-      return { ...summarize(s), since: d().lastClosureAt, defaultFloat: d().settings.defaultFloat };
+      const last = d().closures.length ? d().closures[d().closures.length - 1] : null;
+      const hasLast = !!(last && last.countedCash != null);
+      return {
+        ...summarize(s),
+        since: d().lastClosureAt,
+        defaultFloat: hasLast ? last.countedCash : d().settings.defaultFloat,
+        fromLastClosure: hasLast,
+      };
     },
     'shift:close'({ openingFloat, counted, note }) {
       const s = shiftSales(); const sum = summarize(s);

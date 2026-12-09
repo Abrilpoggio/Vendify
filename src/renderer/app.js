@@ -671,7 +671,7 @@ $('#btnClose').addEventListener('click', async () => {
       <div class="kpi"><span>${UI_ICON.card} Transf. / Tarjeta</span><strong>${money(sum.card)}</strong></div></div>
     <div class="bigline"><span>Tickets vendidos: <b>${sum.count}</b></span><span>Total recaudado: <b>${money(sum.total)}</b></span></div>
     <hr style="border-color:var(--line)"><h3>Arqueo de caja</h3>
-    <div class="grid2"><div><label class="f">Fondo de caja inicial ($)</label><input id="cFund" type="number" step="any" min="0" value="${sum.defaultFloat}"></div>
+    <div class="grid2"><div><label class="f">Fondo de caja inicial ($)${sum.fromLastClosure ? ' <span style="font-weight:500;color:var(--muted)">(del último cierre)</span>' : ''}</label><input id="cFund" type="number" step="any" min="0" value="${sum.defaultFloat}"></div>
     <div><label class="f">Efectivo contado en el cajón ($)</label><input id="cCount" type="number" step="any" min="0" autocomplete="off"></div></div>
     <label class="f">Observaciones (opcional)</label><input id="cNote" type="text" maxlength="200">
     <div class="bigline" style="margin-top:12px"><span>Efectivo esperado (fondo + ventas)</span><b id="cExp"></b></div>
