@@ -35,7 +35,7 @@ const shim = `
   window.__def = (n, f) => { defs[n] = f; };
   window.__boot = () => {
     const { Store } = req('db'); const { createApi } = req('api');
-    const api = createApi(new Store('vendify-data.json'), { machineId: 'KSC-DEMO-0000', isActivated: () => true, activate: () => true });
+    const api = createApi(new Store('vendify-data.json', { demo: true }), { machineId: 'KSC-DEMO-0000', isActivated: () => true, activate: () => true });
     window.native = {
       call: async (c, a) => api.handle(c, JSON.parse(JSON.stringify(a ?? null))),
       saveCsv: async (name, content) => { const u = URL.createObjectURL(new Blob(['\\uFEFF' + content], { type: 'text/csv' })); const a = document.createElement('a'); a.href = u; a.download = name; a.click(); return { ok: true, path: name + ' (descargado)' }; },

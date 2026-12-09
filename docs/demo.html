@@ -308,7 +308,7 @@ tr.rowlow td{background:var(--tint2)}tr.rowout td{background:rgba(229,56,79,.1)}
   window.__def = (n, f) => { defs[n] = f; };
   window.__boot = () => {
     const { Store } = req('db'); const { createApi } = req('api');
-    const api = createApi(new Store('vendify-data.json'), { machineId: 'KSC-DEMO-0000', isActivated: () => true, activate: () => true });
+    const api = createApi(new Store('vendify-data.json', { demo: true }), { machineId: 'KSC-DEMO-0000', isActivated: () => true, activate: () => true });
     window.native = {
       call: async (c, a) => api.handle(c, JSON.parse(JSON.stringify(a ?? null))),
       saveCsv: async (name, content) => { const u = URL.createObjectURL(new Blob(['\uFEFF' + content], { type: 'text/csv' })); const a = document.createElement('a'); a.href = u; a.download = name; a.click(); return { ok: true, path: name + ' (descargado)' }; },
@@ -368,12 +368,13 @@ const SEED = [
 
 function mulberry(seed) { return () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
 
-function seedProducts(data) {
-  SEED.forEach((r, i) => data.products.push({
+function seedProducts(data, { onlyQuick = false } = {}) {
+  const rows = onlyQuick ? SEED.filter(r => !!r[7]) : SEED;
+  rows.forEach((r, i) => data.products.push({
     id: i + 1, code: r[0], name: r[1], category: r[2], cost: r[3], price: r[4],
     stock: r[5], minStock: r[6] || 0, quick: !!r[7], askPrice: !!r[8], active: true,
   }));
-  data.seq.product = SEED.length + 1;
+  data.seq.product = rows.length + 1;
 }
 
 /** Ventas de ejemplo de los últimos 30 días para ver estadísticas al instante. */
@@ -405,25 +406,31 @@ function seedDemoSales(data, now = new Date()) {
   data.sales.push(...sales);
 }
 
-function freshData() {
+function freshData({ demo = false } = {}) {
   const data = {
     version: 1,
-    settings: { shopName: 'Mi Kiosco', defaultFloat: 5000 },
+    settings: { shopName: demo ? 'Mi Kiosco' : 'Mi Comercio', defaultFloat: demo ? 5000 : 0 },
     products: [], sales: [], closures: [],
     seq: { product: 1, sale: 1, closure: 1 },
     lastClosureAt: null,
   };
-  seedProducts(data);
-  seedDemoSales(data);
-  // Los datos de prueba de días anteriores no pertenecen al turno actual
-  const startToday = new Date(); startToday.setHours(0, 0, 0, 0);
-  data.lastClosureAt = new Date(startToday.getTime() - 1000).toISOString();
+  if (demo) {
+    seedProducts(data, { onlyQuick: false });
+    seedDemoSales(data);
+    // Los datos de prueba de días anteriores no pertenecen al turno actual
+    const startToday = new Date(); startToday.setHours(0, 0, 0, 0);
+    data.lastClosureAt = new Date(startToday.getTime() - 1000).toISOString();
+  } else {
+    // Instalación real: arranca limpio (sin ventas falsas), solo con los 5 accesos rápidos editables
+    seedProducts(data, { onlyQuick: true });
+  }
   return data;
 }
 
 class Store {
-  constructor(file) {
+  constructor(file, opts = {}) {
     this.file = file;
+    this.demo = !!opts.demo;
     fs.mkdirSync(path.dirname(file), { recursive: true });
     this.data = this._load();
   }
@@ -432,26 +439,28 @@ class Store {
       try {
         if (fs.existsSync(f)) {
           const d = JSON.parse(fs.readFileSync(f, 'utf8'));
-          // Si es una base con datos demo previos sin "Cuidado Personal", sumar los productos nuevos de muestra
-          if (d.products && !d.products.some(p => p.category === 'Cuidado Personal')) {
-            SEED.filter(r => r[2] === 'Cuidado Personal').forEach(r => {
-              const ex = d.products.find(p => p.code === r[0]);
-              if (ex) ex.category = 'Cuidado Personal';
-              else d.products.push({ id: d.seq.product++, code: r[0], name: r[1], category: r[2], cost: r[3], price: r[4], stock: r[5], minStock: r[6] || 0, quick: false, askPrice: false, active: true });
-            });
-          }
-          // Si solo hay ventas demo viejas y ninguna de hoy, regenerar las ventas demo para hoy
-          const today = new Date().toISOString().slice(0, 10);
-          if (d.sales && d.sales.some(s => s.demo) && !d.sales.some(s => !s.demo) && !d.sales.some(s => s.date.slice(0, 10) === today)) {
-            d.sales = []; seedDemoSales(d);
-            const startToday = new Date(); startToday.setHours(0, 0, 0, 0);
-            d.lastClosureAt = new Date(startToday.getTime() - 1000).toISOString();
+          if (this.demo) {
+            // Si es una base demo previa sin "Cuidado Personal", sumar los productos nuevos de muestra
+            if (d.products && !d.products.some(p => p.category === 'Cuidado Personal')) {
+              SEED.filter(r => r[2] === 'Cuidado Personal').forEach(r => {
+                const ex = d.products.find(p => p.code === r[0]);
+                if (ex) ex.category = 'Cuidado Personal';
+                else d.products.push({ id: d.seq.product++, code: r[0], name: r[1], category: r[2], cost: r[3], price: r[4], stock: r[5], minStock: r[6] || 0, quick: false, askPrice: false, active: true });
+              });
+            }
+            // Si solo hay ventas demo viejas y ninguna de hoy, regenerar las ventas demo para hoy
+            const today = new Date().toISOString().slice(0, 10);
+            if (d.sales && d.sales.some(s => s.demo) && !d.sales.some(s => !s.demo) && !d.sales.some(s => s.date.slice(0, 10) === today)) {
+              d.sales = []; seedDemoSales(d);
+              const startToday = new Date(); startToday.setHours(0, 0, 0, 0);
+              d.lastClosureAt = new Date(startToday.getTime() - 1000).toISOString();
+            }
           }
           return d;
         }
       } catch (e) { console.error('No se pudo leer', f, e.message); }
     }
-    const d = freshData(); this.data = d; this.save(); return d;
+    const d = freshData({ demo: this.demo }); this.data = d; this.save(); return d;
   }
   save() {
     const tmp = this.file + '.tmp';
@@ -1669,6 +1678,45 @@ const PROD_ICON = {
     <path d="M20 20.2v6.6M16.7 23.5h6.6" stroke="#FFF" stroke-width="2.4" stroke-linecap="round"/>
     <path d="M29 8.5h3M28.5 11.5l2.5 1" stroke="#FD7C1A" stroke-width="2.1" stroke-linecap="round"/>
   `),
+  // Almacén (harina, fideos, arroz, yerba, aceite, conservas)
+  pantry: pi(`
+    <path d="M11 12.5h18l1.6 19a2.5 2.5 0 0 1-2.5 2.7H11.9a2.5 2.5 0 0 1-2.5-2.7z" fill="#FFE0C2" stroke="#13254E" stroke-width="2.2" stroke-linejoin="round"/>
+    <path d="M12.5 12.5 14.5 7h11l2 5.5" fill="#FD7C1A" stroke="#13254E" stroke-width="2.1" stroke-linejoin="round"/>
+    <rect x="14.5" y="18.5" width="11" height="8" rx="2" fill="#FFF" stroke="#13254E" stroke-width="1.9"/>
+    <path d="M17.5 22.5h5" stroke="#FD7C1A" stroke-width="2.2" stroke-linecap="round"/>
+  `),
+  // Lácteos y Fiambres (leche, yogur, queso)
+  dairy: pi(`
+    <path d="M13 14.5h14v17.5a2 2 0 0 1-2 2H15a2 2 0 0 1-2-2z" fill="#EAF2FF" stroke="#13254E" stroke-width="2.2" stroke-linejoin="round"/>
+    <path d="M13 14.5 16.5 9h7L27 14.5" fill="#8DB4F0" stroke="#13254E" stroke-width="2.2" stroke-linejoin="round"/>
+    <path d="M16.5 9V6.5h7V9" fill="#FFF" stroke="#13254E" stroke-width="2.1"/>
+    <path d="M13 21.5h14" stroke="#8DB4F0" stroke-width="3"/>
+  `),
+  // Limpieza (lavandina, detergente, esponja, papel)
+  clean: pi(`
+    <path d="M14 15.5h12l2 16a2.3 2.3 0 0 1-2.3 2.5H14.3A2.3 2.3 0 0 1 12 31.5z" fill="#BCE0FF" stroke="#13254E" stroke-width="2.2" stroke-linejoin="round"/>
+    <path d="M17 15.5V11h6v4.5M14.5 11h11l2-3.5h-9" stroke="#13254E" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M29.5 12v4M27.5 14h4M32.5 18v3M31 19.5h3" stroke="#FD7C1A" stroke-width="2" stroke-linecap="round"/>
+  `),
+  // Verdulería (frutas, verduras, huevos)
+  produce: pi(`
+    <path d="M20 13c-5.5 0-9.5 4.2-9.5 9.8 0 6 4.2 10.7 9.5 10.7s9.5-4.7 9.5-10.7C29.5 17.2 25.5 13 20 13z" fill="#FD7C1A" stroke="#13254E" stroke-width="2.2"/>
+    <path d="M20 13c0-3.2 1.8-5.5 4.5-6.5" stroke="#13254E" stroke-width="2.2" stroke-linecap="round"/>
+    <path d="M19.5 11.5c-2.8-3-6-3-7.5-1.5 1.5 2.5 4.5 3 7.5 1.5z" fill="#4ADE80" stroke="#13254E" stroke-width="2" stroke-linejoin="round"/>
+  `),
+  // Librería (cuaderno, lápiz)
+  stationery: pi(`
+    <rect x="10.5" y="7.5" width="19" height="25" rx="3" fill="#8DB4F0" stroke="#13254E" stroke-width="2.2"/>
+    <path d="M15 7.5v25M19 14.5h6.5M19 19.5h6.5M19 24.5h4.5" stroke="#FFF" stroke-width="2.2" stroke-linecap="round"/>
+  `),
+  // Mascotas (huella)
+  pet: pi(`
+    <path d="M13 26.5c0-3.5 3.2-6 7-6s7 2.5 7 6c0 2.5-2 4.5-4.5 4.5-1.2 0-1.8-.4-2.5-.4s-1.3.4-2.5.4c-2.5 0-4.5-2-4.5-4.5z" fill="#FD7C1A" stroke="#13254E" stroke-width="2.2"/>
+    <circle cx="11.5" cy="17.5" r="2.7" fill="#8DB4F0" stroke="#13254E" stroke-width="2"/>
+    <circle cx="17" cy="13.5" r="2.7" fill="#8DB4F0" stroke="#13254E" stroke-width="2"/>
+    <circle cx="23" cy="13.5" r="2.7" fill="#8DB4F0" stroke="#13254E" stroke-width="2"/>
+    <circle cx="28.5" cy="17.5" r="2.7" fill="#8DB4F0" stroke="#13254E" stroke-width="2"/>
+  `),
   // Varios / producto general
   item: pi(`
     <rect x="9.5" y="9.5" width="21" height="21" rx="5.5" fill="#EAF2FF" stroke="#13254E" stroke-width="2.2"/>
@@ -1679,19 +1727,25 @@ const PROD_ICON = {
 const PROD_RULES = [
   [/alfajor|chocolate|milka|bon o bon|oblea/, 'choco'],
   [/caramel|chicle|chupet|golos|turr|pastill/, 'candy'],
-  [/\bpan\b|medialun|factur|criollo/, 'bread'],
+  [/\bpan\b|panad|medialun|factur|criollo|prepizza/, 'bread'],
   [/bolsa/, 'bag'],
-  [/hielo/, 'ice'],
+  [/hielo|congel|helad/, 'ice'],
   [/carga|sube|virtual/, 'topup'],
   [/galletit|oreo|pepitos|criollit|express|rumba/, 'cookie'],
   [/agua/, 'water'],
-  [/cerveza|quilmes|brahma|patagonia/, 'beer'],
+  [/cerveza|quilmes|brahma|patagonia|vino|fernet/, 'beer'],
   [/jugo|cepita|baggio/, 'juice'],
   [/coca|sprite|fanta|pepsi|gaseos|powerade|bebida|energiz/, 'soda'],
   [/papas|lays|doritos|palitos|mani|snack|chisitos/, 'snack'],
   [/cigarr|marlboro|lucky|philip|tabaco/, 'cigar'],
   [/encendedor|fosfor/, 'flame'],
   [/pila|bateri/, 'battery'],
+  [/lacteo|leche|yogur|queso|mantec|crema|fiambre|jamon|salame/, 'dairy'],
+  [/limpiez|lavandin|detergent|esponj|papel hig|rollo|suaviz|desinfect|jabon liq|trapo/, 'clean'],
+  [/verdul|fruta|verdura|manzana|banana|tomate|papa\b|cebolla|huevo/, 'produce'],
+  [/librer|cuadern|lapicer|lapiz|carpeta|hoja|fotocop/, 'stationery'],
+  [/mascot|perro|gato|alimento bal|piedrit/, 'pet'],
+  [/almacen|harina|fideo|arroz|aceite|azucar|yerba|cafe|\bte\b|sal\b|salsa|pure|atun|conserv|polenta|lentej|mayones/, 'pantry'],
   [/cuidado|higiene|desodor|jabon|dent|shampoo|repelent|off\b|pañuel|toallit|preserv|ibuprof|curit/, 'care'],
 ];
 
@@ -1940,7 +1994,7 @@ function renderResults() {
     const low = p.stock != null && p.minStock > 0 && p.stock <= p.minStock;
     return `<button class="pcard c${[...p.category].reduce((a, c) => a + c.charCodeAt(0), 0) % 3} ${p.stock === 0 ? 'out' : ''}" data-id="${p.id}"><span class="em">${prodIcon(p)}</span><div class="n">${esc(p.name)}</div><div class="p">${p.askPrice ? 'Monto libre' : money(p.price)}</div>
     <div class="m">${esc(p.category)} · ${esc(p.code)}${p.stock != null ? ` · <span style="color:var(${p.stock === 0 ? '--bad' : low ? '--warn' : '--muted'})">${p.stock === 0 ? 'AGOTADO' : 'Stock ' + nfmt.format(p.stock)}</span>` : ''}</div></button>`;
-  }).join('') : '<div class="empty" style="grid-column:1/-1">Sin resultados</div>';
+  }).join('') : `<div class="empty" style="grid-column:1/-1">${q ? 'Sin resultados para esa búsqueda' : 'Todavía no cargaste productos. Escaneá uno con tu celular o pistola, o entrá a <b>Productos → + Nuevo producto</b>.'}</div>`;
 }
 $('#results').addEventListener('click', e => { const b = e.target.closest('.pcard'); if (b) { addProduct(S.products.find(p => p.id == b.dataset.id)); $('#search').focus(); } });
 $('#search').addEventListener('input', renderResults);
@@ -2533,7 +2587,11 @@ async function tabProducts() {
     if (await confirmModal('Eliminar producto', `¿Eliminar "${p.name}"? Las ventas pasadas se conservan.`, 'Eliminar')) { await call('products:delete', p.id); toast('Producto eliminado'); tabProducts(); }
   }));
 }
-const BASE_CATS = ['Bebidas', 'Golosinas', 'Galletitas', 'Snacks', 'Cigarrillos', 'Cuidado Personal', 'Sueltos', 'Servicios', 'Varios'];
+const BASE_CATS = [
+  'Almacén', 'Bebidas', 'Golosinas', 'Galletitas', 'Snacks', 'Lácteos y Fiambres',
+  'Panadería', 'Congelados', 'Verdulería', 'Limpieza', 'Cuidado Personal',
+  'Cigarrillos', 'Librería', 'Mascotas', 'Sueltos', 'Servicios', 'Varios',
+];
 function productForm(p = {}, onSaved) {
   const cats = [...new Set([...BASE_CATS, ...S.products.map(x => x.category)])].sort();
   const m = openModal(`<h2>${p.id ? 'Editar' : 'Nuevo'} producto</h2><form id="pf">

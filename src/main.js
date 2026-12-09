@@ -87,6 +87,7 @@ app.whenReady().then(() => {
   ipcMain.handle('phone:status', () => phoneBridge.getStatus());
 
   ipcMain.handle('saveCsv', async (e, name, content) => {
+    if (!license.isActivated()) return { ok: false };
     const r = await dialog.showSaveDialog(win, {
       defaultPath: name, filters: [{ name: 'CSV (Excel)', extensions: ['csv'] }],
     });

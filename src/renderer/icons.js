@@ -138,6 +138,45 @@ const PROD_ICON = {
     <path d="M20 20.2v6.6M16.7 23.5h6.6" stroke="#FFF" stroke-width="2.4" stroke-linecap="round"/>
     <path d="M29 8.5h3M28.5 11.5l2.5 1" stroke="#FD7C1A" stroke-width="2.1" stroke-linecap="round"/>
   `),
+  // Almacén (harina, fideos, arroz, yerba, aceite, conservas)
+  pantry: pi(`
+    <path d="M11 12.5h18l1.6 19a2.5 2.5 0 0 1-2.5 2.7H11.9a2.5 2.5 0 0 1-2.5-2.7z" fill="#FFE0C2" stroke="#13254E" stroke-width="2.2" stroke-linejoin="round"/>
+    <path d="M12.5 12.5 14.5 7h11l2 5.5" fill="#FD7C1A" stroke="#13254E" stroke-width="2.1" stroke-linejoin="round"/>
+    <rect x="14.5" y="18.5" width="11" height="8" rx="2" fill="#FFF" stroke="#13254E" stroke-width="1.9"/>
+    <path d="M17.5 22.5h5" stroke="#FD7C1A" stroke-width="2.2" stroke-linecap="round"/>
+  `),
+  // Lácteos y Fiambres (leche, yogur, queso)
+  dairy: pi(`
+    <path d="M13 14.5h14v17.5a2 2 0 0 1-2 2H15a2 2 0 0 1-2-2z" fill="#EAF2FF" stroke="#13254E" stroke-width="2.2" stroke-linejoin="round"/>
+    <path d="M13 14.5 16.5 9h7L27 14.5" fill="#8DB4F0" stroke="#13254E" stroke-width="2.2" stroke-linejoin="round"/>
+    <path d="M16.5 9V6.5h7V9" fill="#FFF" stroke="#13254E" stroke-width="2.1"/>
+    <path d="M13 21.5h14" stroke="#8DB4F0" stroke-width="3"/>
+  `),
+  // Limpieza (lavandina, detergente, esponja, papel)
+  clean: pi(`
+    <path d="M14 15.5h12l2 16a2.3 2.3 0 0 1-2.3 2.5H14.3A2.3 2.3 0 0 1 12 31.5z" fill="#BCE0FF" stroke="#13254E" stroke-width="2.2" stroke-linejoin="round"/>
+    <path d="M17 15.5V11h6v4.5M14.5 11h11l2-3.5h-9" stroke="#13254E" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M29.5 12v4M27.5 14h4M32.5 18v3M31 19.5h3" stroke="#FD7C1A" stroke-width="2" stroke-linecap="round"/>
+  `),
+  // Verdulería (frutas, verduras, huevos)
+  produce: pi(`
+    <path d="M20 13c-5.5 0-9.5 4.2-9.5 9.8 0 6 4.2 10.7 9.5 10.7s9.5-4.7 9.5-10.7C29.5 17.2 25.5 13 20 13z" fill="#FD7C1A" stroke="#13254E" stroke-width="2.2"/>
+    <path d="M20 13c0-3.2 1.8-5.5 4.5-6.5" stroke="#13254E" stroke-width="2.2" stroke-linecap="round"/>
+    <path d="M19.5 11.5c-2.8-3-6-3-7.5-1.5 1.5 2.5 4.5 3 7.5 1.5z" fill="#4ADE80" stroke="#13254E" stroke-width="2" stroke-linejoin="round"/>
+  `),
+  // Librería (cuaderno, lápiz)
+  stationery: pi(`
+    <rect x="10.5" y="7.5" width="19" height="25" rx="3" fill="#8DB4F0" stroke="#13254E" stroke-width="2.2"/>
+    <path d="M15 7.5v25M19 14.5h6.5M19 19.5h6.5M19 24.5h4.5" stroke="#FFF" stroke-width="2.2" stroke-linecap="round"/>
+  `),
+  // Mascotas (huella)
+  pet: pi(`
+    <path d="M13 26.5c0-3.5 3.2-6 7-6s7 2.5 7 6c0 2.5-2 4.5-4.5 4.5-1.2 0-1.8-.4-2.5-.4s-1.3.4-2.5.4c-2.5 0-4.5-2-4.5-4.5z" fill="#FD7C1A" stroke="#13254E" stroke-width="2.2"/>
+    <circle cx="11.5" cy="17.5" r="2.7" fill="#8DB4F0" stroke="#13254E" stroke-width="2"/>
+    <circle cx="17" cy="13.5" r="2.7" fill="#8DB4F0" stroke="#13254E" stroke-width="2"/>
+    <circle cx="23" cy="13.5" r="2.7" fill="#8DB4F0" stroke="#13254E" stroke-width="2"/>
+    <circle cx="28.5" cy="17.5" r="2.7" fill="#8DB4F0" stroke="#13254E" stroke-width="2"/>
+  `),
   // Varios / producto general
   item: pi(`
     <rect x="9.5" y="9.5" width="21" height="21" rx="5.5" fill="#EAF2FF" stroke="#13254E" stroke-width="2.2"/>
@@ -148,19 +187,25 @@ const PROD_ICON = {
 const PROD_RULES = [
   [/alfajor|chocolate|milka|bon o bon|oblea/, 'choco'],
   [/caramel|chicle|chupet|golos|turr|pastill/, 'candy'],
-  [/\bpan\b|medialun|factur|criollo/, 'bread'],
+  [/\bpan\b|panad|medialun|factur|criollo|prepizza/, 'bread'],
   [/bolsa/, 'bag'],
-  [/hielo/, 'ice'],
+  [/hielo|congel|helad/, 'ice'],
   [/carga|sube|virtual/, 'topup'],
   [/galletit|oreo|pepitos|criollit|express|rumba/, 'cookie'],
   [/agua/, 'water'],
-  [/cerveza|quilmes|brahma|patagonia/, 'beer'],
+  [/cerveza|quilmes|brahma|patagonia|vino|fernet/, 'beer'],
   [/jugo|cepita|baggio/, 'juice'],
   [/coca|sprite|fanta|pepsi|gaseos|powerade|bebida|energiz/, 'soda'],
   [/papas|lays|doritos|palitos|mani|snack|chisitos/, 'snack'],
   [/cigarr|marlboro|lucky|philip|tabaco/, 'cigar'],
   [/encendedor|fosfor/, 'flame'],
   [/pila|bateri/, 'battery'],
+  [/lacteo|leche|yogur|queso|mantec|crema|fiambre|jamon|salame/, 'dairy'],
+  [/limpiez|lavandin|detergent|esponj|papel hig|rollo|suaviz|desinfect|jabon liq|trapo/, 'clean'],
+  [/verdul|fruta|verdura|manzana|banana|tomate|papa\b|cebolla|huevo/, 'produce'],
+  [/librer|cuadern|lapicer|lapiz|carpeta|hoja|fotocop/, 'stationery'],
+  [/mascot|perro|gato|alimento bal|piedrit/, 'pet'],
+  [/almacen|harina|fideo|arroz|aceite|azucar|yerba|cafe|\bte\b|sal\b|salsa|pure|atun|conserv|polenta|lentej|mayones/, 'pantry'],
   [/cuidado|higiene|desodor|jabon|dent|shampoo|repelent|off\b|pañuel|toallit|preserv|ibuprof|curit/, 'care'],
 ];
 

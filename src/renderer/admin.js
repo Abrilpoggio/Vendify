@@ -116,7 +116,11 @@ async function tabProducts() {
     if (await confirmModal('Eliminar producto', `¿Eliminar "${p.name}"? Las ventas pasadas se conservan.`, 'Eliminar')) { await call('products:delete', p.id); toast('Producto eliminado'); tabProducts(); }
   }));
 }
-const BASE_CATS = ['Bebidas', 'Golosinas', 'Galletitas', 'Snacks', 'Cigarrillos', 'Cuidado Personal', 'Sueltos', 'Servicios', 'Varios'];
+const BASE_CATS = [
+  'Almacén', 'Bebidas', 'Golosinas', 'Galletitas', 'Snacks', 'Lácteos y Fiambres',
+  'Panadería', 'Congelados', 'Verdulería', 'Limpieza', 'Cuidado Personal',
+  'Cigarrillos', 'Librería', 'Mascotas', 'Sueltos', 'Servicios', 'Varios',
+];
 function productForm(p = {}, onSaved) {
   const cats = [...new Set([...BASE_CATS, ...S.products.map(x => x.category)])].sort();
   const m = openModal(`<h2>${p.id ? 'Editar' : 'Nuevo'} producto</h2><form id="pf">

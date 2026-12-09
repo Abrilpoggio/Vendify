@@ -10,8 +10,17 @@ assert(L.verifyKey(id, key.toLowerCase().replace(/-/g, ' '), secret), 'clave vá
 assert(!L.verifyKey('KSC-AAAA-BBBB', key, secret), 'clave de otra PC');
 assert(!L.verifyKey(id, key, 'otro-secreto'), 'otro secreto');
 
+// 1) Instalación limpia real: solo los 5 accesos rápidos editables y 0 ventas falsas
+const fClean = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'vf-clean-')), 'd.json');
+const cleanStore = new Store(fClean);
+assert.strictEqual(cleanStore.data.products.length, 5, 'instalación limpia: 5 accesos rápidos');
+assert(cleanStore.data.products.every(p => p.quick), 'todos accesos rápidos');
+assert.strictEqual(cleanStore.data.sales.length, 0, 'sin ventas ficticias');
+assert.strictEqual(cleanStore.data.settings.shopName, 'Mi Comercio');
+
+// 2) Modo Demo completo (con productos y ventas de ejemplo)
 const f = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'vf-')), 'd.json');
-const api = createApi(new Store(f), { machineId: id, isActivated: () => true, activate: () => true });
+const api = createApi(new Store(f, { demo: true }), { machineId: id, isActivated: () => true, activate: () => true });
 const call = (c, a) => api.handle(c, a);
 const prods = call('products:list'); assert(prods.length > 30 && prods[0].cost !== undefined);
 const coca = prods.find(p => p.name === 'Coca-Cola 500ml'); const before = coca.stock;

@@ -237,7 +237,7 @@ function renderResults() {
     const low = p.stock != null && p.minStock > 0 && p.stock <= p.minStock;
     return `<button class="pcard c${[...p.category].reduce((a, c) => a + c.charCodeAt(0), 0) % 3} ${p.stock === 0 ? 'out' : ''}" data-id="${p.id}"><span class="em">${prodIcon(p)}</span><div class="n">${esc(p.name)}</div><div class="p">${p.askPrice ? 'Monto libre' : money(p.price)}</div>
     <div class="m">${esc(p.category)} · ${esc(p.code)}${p.stock != null ? ` · <span style="color:var(${p.stock === 0 ? '--bad' : low ? '--warn' : '--muted'})">${p.stock === 0 ? 'AGOTADO' : 'Stock ' + nfmt.format(p.stock)}</span>` : ''}</div></button>`;
-  }).join('') : '<div class="empty" style="grid-column:1/-1">Sin resultados</div>';
+  }).join('') : `<div class="empty" style="grid-column:1/-1">${q ? 'Sin resultados para esa búsqueda' : 'Todavía no cargaste productos. Escaneá uno con tu celular o pistola, o entrá a <b>Productos → + Nuevo producto</b>.'}</div>`;
 }
 $('#results').addEventListener('click', e => { const b = e.target.closest('.pcard'); if (b) { addProduct(S.products.find(p => p.id == b.dataset.id)); $('#search').focus(); } });
 $('#search').addEventListener('input', renderResults);

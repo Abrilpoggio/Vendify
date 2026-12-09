@@ -51,12 +51,13 @@ const SEED = [
 
 function mulberry(seed) { return () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
 
-function seedProducts(data) {
-  SEED.forEach((r, i) => data.products.push({
+function seedProducts(data, { onlyQuick = false } = {}) {
+  const rows = onlyQuick ? SEED.filter(r => !!r[7]) : SEED;
+  rows.forEach((r, i) => data.products.push({
     id: i + 1, code: r[0], name: r[1], category: r[2], cost: r[3], price: r[4],
     stock: r[5], minStock: r[6] || 0, quick: !!r[7], askPrice: !!r[8], active: true,
   }));
-  data.seq.product = SEED.length + 1;
+  data.seq.product = rows.length + 1;
 }
 
 /** Ventas de ejemplo de los últimos 30 días para ver estadísticas al instante. */
@@ -88,25 +89,31 @@ function seedDemoSales(data, now = new Date()) {
   data.sales.push(...sales);
 }
 
-function freshData() {
+function freshData({ demo = false } = {}) {
   const data = {
     version: 1,
-    settings: { shopName: 'Mi Kiosco', defaultFloat: 5000 },
+    settings: { shopName: demo ? 'Mi Kiosco' : 'Mi Comercio', defaultFloat: demo ? 5000 : 0 },
     products: [], sales: [], closures: [],
     seq: { product: 1, sale: 1, closure: 1 },
     lastClosureAt: null,
   };
-  seedProducts(data);
-  seedDemoSales(data);
-  // Los datos de prueba de días anteriores no pertenecen al turno actual
-  const startToday = new Date(); startToday.setHours(0, 0, 0, 0);
-  data.lastClosureAt = new Date(startToday.getTime() - 1000).toISOString();
+  if (demo) {
+    seedProducts(data, { onlyQuick: false });
+    seedDemoSales(data);
+    // Los datos de prueba de días anteriores no pertenecen al turno actual
+    const startToday = new Date(); startToday.setHours(0, 0, 0, 0);
+    data.lastClosureAt = new Date(startToday.getTime() - 1000).toISOString();
+  } else {
+    // Instalación real: arranca limpio (sin ventas falsas), solo con los 5 accesos rápidos editables
+    seedProducts(data, { onlyQuick: true });
+  }
   return data;
 }
 
 class Store {
-  constructor(file) {
+  constructor(file, opts = {}) {
     this.file = file;
+    this.demo = !!opts.demo;
     fs.mkdirSync(path.dirname(file), { recursive: true });
     this.data = this._load();
   }
@@ -115,26 +122,28 @@ class Store {
       try {
         if (fs.existsSync(f)) {
           const d = JSON.parse(fs.readFileSync(f, 'utf8'));
-          // Si es una base con datos demo previos sin "Cuidado Personal", sumar los productos nuevos de muestra
-          if (d.products && !d.products.some(p => p.category === 'Cuidado Personal')) {
-            SEED.filter(r => r[2] === 'Cuidado Personal').forEach(r => {
-              const ex = d.products.find(p => p.code === r[0]);
-              if (ex) ex.category = 'Cuidado Personal';
-              else d.products.push({ id: d.seq.product++, code: r[0], name: r[1], category: r[2], cost: r[3], price: r[4], stock: r[5], minStock: r[6] || 0, quick: false, askPrice: false, active: true });
-            });
-          }
-          // Si solo hay ventas demo viejas y ninguna de hoy, regenerar las ventas demo para hoy
-          const today = new Date().toISOString().slice(0, 10);
-          if (d.sales && d.sales.some(s => s.demo) && !d.sales.some(s => !s.demo) && !d.sales.some(s => s.date.slice(0, 10) === today)) {
-            d.sales = []; seedDemoSales(d);
-            const startToday = new Date(); startToday.setHours(0, 0, 0, 0);
-            d.lastClosureAt = new Date(startToday.getTime() - 1000).toISOString();
+          if (this.demo) {
+            // Si es una base demo previa sin "Cuidado Personal", sumar los productos nuevos de muestra
+            if (d.products && !d.products.some(p => p.category === 'Cuidado Personal')) {
+              SEED.filter(r => r[2] === 'Cuidado Personal').forEach(r => {
+                const ex = d.products.find(p => p.code === r[0]);
+                if (ex) ex.category = 'Cuidado Personal';
+                else d.products.push({ id: d.seq.product++, code: r[0], name: r[1], category: r[2], cost: r[3], price: r[4], stock: r[5], minStock: r[6] || 0, quick: false, askPrice: false, active: true });
+              });
+            }
+            // Si solo hay ventas demo viejas y ninguna de hoy, regenerar las ventas demo para hoy
+            const today = new Date().toISOString().slice(0, 10);
+            if (d.sales && d.sales.some(s => s.demo) && !d.sales.some(s => !s.demo) && !d.sales.some(s => s.date.slice(0, 10) === today)) {
+              d.sales = []; seedDemoSales(d);
+              const startToday = new Date(); startToday.setHours(0, 0, 0, 0);
+              d.lastClosureAt = new Date(startToday.getTime() - 1000).toISOString();
+            }
           }
           return d;
         }
       } catch (e) { console.error('No se pudo leer', f, e.message); }
     }
-    const d = freshData(); this.data = d; this.save(); return d;
+    const d = freshData({ demo: this.demo }); this.data = d; this.save(); return d;
   }
   save() {
     const tmp = this.file + '.tmp';
