@@ -50,6 +50,31 @@ body.dark {
 
 *, *::before, *::after {
   box-sizing: border-box;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(141, 180, 240, 0.45) transparent;
+}
+::-webkit-scrollbar { width: 10px; height: 10px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb {
+  background: rgba(141, 180, 240, 0.42);
+  border-radius: 99px;
+  border: 2px solid transparent;
+  background-clip: content-box;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(253, 124, 26, 0.85);
+  border: 2px solid transparent;
+  background-clip: content-box;
+}
+body.dark ::-webkit-scrollbar-thumb {
+  background: rgba(141, 180, 240, 0.28);
+  border: 2px solid transparent;
+  background-clip: content-box;
+}
+body.dark ::-webkit-scrollbar-thumb:hover {
+  background: rgba(253, 124, 26, 0.88);
+  border: 2px solid transparent;
+  background-clip: content-box;
 }
 
 html {
