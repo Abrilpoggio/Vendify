@@ -73,13 +73,27 @@ async function boot() {
   const st = await call('license:status');
   if (st.activated) return startApp();
   const box = $('#license'); box.classList.remove('hidden');
+  const waMsg = encodeURIComponent(`¡Hola! Ya instalé Vendify. Mi ID de Máquina para activar la licencia es: ${st.machineId}`);
+  const mailSub = encodeURIComponent('Activar licencia Vendify — ' + st.machineId);
+  const mailBody = encodeURIComponent(`¡Hola! Ya instalé Vendify.\n\nMi ID de Máquina es: ${st.machineId}\n\nAdjunto mi comprobante de pago.`);
   box.innerHTML = `<div class="box"><img src="assets/logo.png" alt="Vendify" class="biglogo"><h2 style="margin:6px 0 0">Activar el programa</h2>
-    <p>Pasale este <b>ID de Máquina</b> a tu proveedor para recibir la clave de activación:</p>
-    <div class="mid">${esc(st.machineId)}</div>
-    <input id="licKey" placeholder="XXXX-XXXX-XXXX-XXXX" autocomplete="off" maxlength="19" autofocus>
+    <p>Envianos este <b>ID de Máquina</b> para recibir tu clave de activación permanente:</p>
+    <div style="display:flex;align-items:center;justify-content:center;gap:8px;margin:10px 0">
+      <div class="mid" style="margin:0;flex:1">${esc(st.machineId)}</div>
+      <button type="button" class="btn" id="licCopy" style="white-space:nowrap">Copiar</button>
+    </div>
+    <a class="btn ok" href="https://wa.me/5493447543598?text=${waMsg}" target="_blank" rel="noopener" style="width:100%;margin-bottom:8px;justify-content:center">${UI_ICON.chat} Enviar código por WhatsApp</a>
+    <p style="margin:0 0 12px;font-size:13px;color:var(--muted);line-height:1.45">
+      WhatsApp: <b>+54 9 3447 543598</b> · Email: <a href="mailto:poggiooabril@gmail.com?subject=${mailSub}&body=${mailBody}" target="_blank" rel="noopener" style="color:var(--accent-t);font-weight:700">poggiooabril@gmail.com</a>
+    </p>
+    <input id="licKey" placeholder="Pegá tu clave: XXXX-XXXX-XXXX-XXXX" autocomplete="off" maxlength="19" autofocus>
     <div class="err-t" id="licErr"></div>
     <div class="row" style="margin-top:14px"><button class="btn primary" id="licBtn" style="width:100%;font-size:20px">Activar</button></div>
-    <div class="credit">¿Necesitás ayuda? <a href="https://wa.me/5493447543598?text=Hola!%20Necesito%20activar%20mi%20licencia%20de%20Vendify." target="_blank" rel="noopener">Soporte por WhatsApp</a> · Creado por <a href="https://abrilpoggio.github.io/TheWebLab/" target="_blank" rel="noopener">TheWebLab</a></div></div>`;
+    <div class="credit">¿Necesitás ayuda? <a href="https://wa.me/5493447543598?text=${waMsg}" target="_blank" rel="noopener">Soporte por WhatsApp</a> · Creado por <a href="https://abrilpoggio.github.io/TheWebLab/" target="_blank" rel="noopener">TheWebLab</a></div></div>`;
+  $('#licCopy').addEventListener('click', () => {
+    try { navigator.clipboard.writeText(st.machineId); } catch (e) {}
+    toast('✔ ID de Máquina copiado: ' + st.machineId, 'ok');
+  });
   const go = async () => {
     try { const r = await call('license:activate', $('#licKey').value); if (r.ok) { box.classList.add('hidden'); startApp(); } else $('#licErr').textContent = 'Clave incorrecta para este equipo.'; }
     catch (e) { $('#licErr').textContent = e.message; }

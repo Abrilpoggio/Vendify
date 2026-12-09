@@ -39,7 +39,7 @@ function createWindow() {
     webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false, sandbox: true },
   });
   win.webContents.setWindowOpenHandler(({ url }) => {
-    if (/^https?:\/\//i.test(url)) shell.openExternal(url);
+    if (/^(https?:\/\/|mailto:)/i.test(url)) shell.openExternal(url);
     return { action: 'deny' };
   });
   win.loadFile(path.join(__dirname, 'renderer', 'index.html'));
