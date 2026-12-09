@@ -8,7 +8,7 @@
   <link rel="icon" type="image/png" href="assets/favicon.png">
   <link rel="stylesheet" href="landing.css">
 </head>
-<body>
+<body class="dark">
 
   <!-- Barra de navegación -->
   <header class="site-header">
@@ -79,14 +79,13 @@
             <div class="window-bar">
               <div class="win-dots" aria-hidden="true"><i></i><i></i><i></i></div>
               <div class="shot-tabs" role="tablist" aria-label="Vistas del sistema">
-                <button type="button" class="active" data-shot="assets/shot-pos.webp" data-alt="Pantalla de Caja de Vendify en modo claro">Caja rápida</button>
-                <button type="button" data-shot="assets/shot-products.webp" data-alt="Gestión de Productos y alertas de stock en Vendify">Stock y precios</button>
-                <button type="button" data-shot="assets/shot-stats.webp" data-alt="Estadísticas de facturación y ganancia neta en Vendify">Ganancias</button>
-                <button type="button" data-shot="assets/shot-dark.webp" data-alt="Pantalla de Caja de Vendify en modo noche azul">Modo noche</button>
+                <button type="button" class="active" data-shot-light="assets/shot-pos.webp" data-shot-dark="assets/shot-pos-dark.webp" data-alt="Pantalla de Caja rápida de Vendify">Caja rápida</button>
+                <button type="button" data-shot-light="assets/shot-products.webp" data-shot-dark="assets/shot-products-dark.webp" data-alt="Gestión de Productos y alertas de stock en Vendify">Stock y precios</button>
+                <button type="button" data-shot-light="assets/shot-stats.webp" data-shot-dark="assets/shot-stats-dark.webp" data-alt="Estadísticas de facturación y ganancia neta en Vendify">Ganancias</button>
               </div>
             </div>
             <div class="shot-stage">
-              <img id="showcaseImg" src="assets/shot-pos.webp" alt="Pantalla de Caja de Vendify en modo claro" width="1366" height="820">
+              <img id="showcaseImg" src="assets/shot-pos-dark.webp" alt="Pantalla de Caja rápida de Vendify" width="1366" height="820">
             </div>
           </div>
 
@@ -428,32 +427,50 @@
         el.rel = 'noopener';
       });
 
-      // Selector de capturas en la ventana del Hero
+      // Selector de capturas + sincronización con modo día / noche azul (noche por defecto)
       const img = document.getElementById('showcaseImg');
-      document.querySelectorAll('[data-shot]').forEach(btn => {
+      const shotBtns = Array.from(document.querySelectorAll('[data-shot-light]'));
+      let activeShotBtn = shotBtns[0];
+
+      function updateShowcase(animate) {
+        if (!activeShotBtn) return;
+        const isDark = document.body.classList.contains('dark');
+        const nextSrc = isDark ? activeShotBtn.dataset.shotDark : activeShotBtn.dataset.shotLight;
+        const nextAlt = activeShotBtn.dataset.alt + (isDark ? ' (modo noche azul)' : ' (modo día)');
+        if (!animate) {
+          img.src = nextSrc;
+          img.alt = nextAlt;
+          return;
+        }
+        img.style.opacity = '0.35';
+        setTimeout(() => {
+          img.src = nextSrc;
+          img.alt = nextAlt;
+          img.style.opacity = '1';
+        }, 120);
+      }
+
+      shotBtns.forEach(btn => {
         btn.addEventListener('click', () => {
-          document.querySelectorAll('[data-shot]').forEach(b => b.classList.remove('active'));
+          shotBtns.forEach(b => b.classList.remove('active'));
           btn.classList.add('active');
-          img.style.opacity = '0.35';
-          setTimeout(() => {
-            img.src = btn.dataset.shot;
-            img.alt = btn.dataset.alt;
-            img.style.opacity = '1';
-          }, 120);
+          activeShotBtn = btn;
+          updateShowcase(true);
         });
       });
 
-      // Modo día / modo noche azul
       const themeBtn = document.getElementById('btnLandingTheme');
       const MOON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20.5 14.5A8.5 8.5 0 0 1 9.5 3.5a8.5 8.5 0 1 0 11 11z"/></svg>';
       const SUN = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2.2M12 19.3v2.2M4.9 4.9l1.6 1.6M17.5 17.5l1.6 1.6M2.5 12h2.2M19.3 12h2.2M4.9 19.1l1.6-1.6M17.5 6.5l1.6-1.6"/></svg>';
-      function setDark(on) {
+      function setDark(on, animate) {
         document.body.classList.toggle('dark', on);
         themeBtn.innerHTML = on ? SUN : MOON;
         localStorage.setItem('vendifyLandingDark', on ? '1' : '0');
+        updateShowcase(animate);
       }
-      setDark(localStorage.getItem('vendifyLandingDark') === '1');
-      themeBtn.addEventListener('click', () => setDark(!document.body.classList.contains('dark')));
+      const savedTheme = localStorage.getItem('vendifyLandingDark');
+      setDark(savedTheme === null ? true : savedTheme === '1', false);
+      themeBtn.addEventListener('click', () => setDark(!document.body.classList.contains('dark'), true));
     })();
   </script>
 </body>
