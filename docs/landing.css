@@ -533,7 +533,7 @@ body.dark .feat-card:nth-child(2n) .feat-icon {
 
 .scan-grid {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(2, 1fr);
   gap: 20px;
 }
 
@@ -543,6 +543,23 @@ body.dark .feat-card:nth-child(2n) .feat-icon {
   border-radius: 20px;
   padding: 26px;
   position: relative;
+}
+.scan-card.featured {
+  border-color: rgba(253, 124, 26, 0.55);
+  box-shadow: 0 10px 28px rgba(253, 124, 26, 0.09);
+}
+.scan-pill {
+  position: absolute;
+  top: 20px;
+  right: 20px;
+  background: rgba(253, 124, 26, 0.14);
+  color: var(--orange);
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  padding: 5px 10px;
+  border-radius: 99px;
 }
 .scan-num {
   display: inline-flex;
