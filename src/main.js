@@ -1,5 +1,5 @@
 'use strict';
-const { app, BrowserWindow, ipcMain, dialog, session, Menu } = require('electron');
+const { app, BrowserWindow, ipcMain, dialog, session, Menu, nativeImage } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const { Store } = require('./db');
@@ -11,6 +11,7 @@ let secret = null;
 try { secret = require('./license-secret'); } catch (e) { /* se informa en pantalla */ }
 
 if (!app.requestSingleInstanceLock()) app.quit();
+if (process.platform === 'win32') app.setAppUserModelId('com.vendify.kiosco');
 
 let win, api, phoneBridge;
 
@@ -31,13 +32,22 @@ function createLicense() {
   };
 }
 
+function loadAppIcon() {
+  const icoPath = path.join(__dirname, 'assets', 'icon.ico').replace('app.asar', 'app.asar.unpacked');
+  const pngPath = path.join(__dirname, 'assets', 'icon.png');
+  const img = nativeImage.createFromPath(fs.existsSync(icoPath) ? icoPath : pngPath);
+  return img.isEmpty() ? pngPath : img;
+}
+
 function createWindow() {
   const { shell } = require('electron');
+  const appIcon = loadAppIcon();
   win = new BrowserWindow({
-    width: 1366, height: 820, minWidth: 1024, minHeight: 650, backgroundColor: '#f4f7ff',
-    title: 'Vendify', icon: path.join(__dirname, 'assets', 'icon.png'), autoHideMenuBar: true,
+    width: 1366, height: 820, minWidth: 1024, minHeight: 650, backgroundColor: '#0b1431',
+    title: 'Vendify', icon: appIcon, autoHideMenuBar: true,
     webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false, sandbox: true },
   });
+  if (typeof appIcon !== 'string') win.setIcon(appIcon);
   win.webContents.setWindowOpenHandler(({ url }) => {
     if (/^(https?:\/\/|mailto:)/i.test(url)) shell.openExternal(url);
     return { action: 'deny' };
