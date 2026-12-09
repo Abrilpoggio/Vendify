@@ -5,6 +5,7 @@ const fs = require('fs'); const path = require('path');
 const R = f => fs.readFileSync(path.join(__dirname, '..', 'src', f), 'utf8');
 const font = 'data:font/woff2;base64,' + fs.readFileSync(path.join(__dirname, '..', 'src/renderer/vendor/jakarta.woff2')).toString('base64');
 const logoUri = 'data:image/png;base64,' + fs.readFileSync(path.join(__dirname, '..', 'src/renderer/assets/logo.png')).toString('base64');
+const logoNavUri = 'data:image/png;base64,' + fs.readFileSync(path.join(__dirname, '..', 'src/renderer/assets/logo-nav.png')).toString('base64');
 const safe = s => s.replace(/<\/script/gi, '<\\/script');
 const out = process.argv[2] || path.join(__dirname, '..', 'dist', 'demo.html');
 
@@ -42,7 +43,7 @@ const shim = `
   };
 })();`;
 const wrap = (n, code) => `__def(${JSON.stringify(n)}, function(module, exports, require){\n${code}\n});`;
-let html = R('renderer/index.html').split('assets/logo.png').join(logoUri)
+let html = R('renderer/index.html').split('assets/logo-nav.png').join(logoNavUri).split('assets/logo.png').join(logoUri)
   .replace(/<meta http-equiv="Content-Security-Policy"[^>]*>/, '')
   .replace('<link rel="stylesheet" href="styles.css">', `<style>${R('renderer/styles.css').replace('vendor/jakarta.woff2', font)}</style>`)
   .replace(/<body([^>]*)>/, `<body$1><div style="background:#fd7c1a;color:#fff;text-align:center;font:600 12.5px Jakarta,sans-serif;padding:5px 12px;display:flex;justify-content:center;align-items:center;gap:14px;flex-wrap:wrap"><span>DEMO interactiva — los datos quedan solo en tu navegador.</span><a href="./" style="color:#13254e;background:#fff;padding:2px 10px;border-radius:99px;font-weight:800;text-decoration:none">← Volver a la web / Comprar licencia</a></div>`)

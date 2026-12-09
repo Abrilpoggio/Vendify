@@ -65,7 +65,7 @@ h3{margin:16px 0 10px;color:var(--muted);font-size:12px;font-weight:700;text-tra
 input,select,textarea{background:var(--panel2);color:var(--text);border:1px solid var(--line);border-radius:12px;padding:11px 14px;font:inherit;transition:border-color .2s,box-shadow .2s}
 input:focus,select:focus{border-color:var(--accent-t);box-shadow:0 0 0 4px var(--tint2);outline:none}
 input::placeholder{color:var(--muted)}
-.searchbar input{width:100%;font-size:18px;padding:13px 16px 13px 44px}
+.searchbar input{width:100%;font-size:15.5px;padding:12px 14px 12px 42px}
 .quick{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
 .qcard{position:relative;animation:pop .4s cubic-bezier(.3,1.6,.5,1) backwards}
 .qbtn{width:100%;height:100%;background:var(--panel);border:1px solid var(--line);color:var(--text);border-radius:18px;padding:14px 10px;font:inherit;font-weight:700;font-size:15.5px;cursor:pointer;min-height:104px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;transition:transform .18s cubic-bezier(.3,1.7,.5,1),border-color .2s,box-shadow .2s}
