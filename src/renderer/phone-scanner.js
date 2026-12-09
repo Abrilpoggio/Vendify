@@ -191,7 +191,7 @@
     const work = document.createElement('canvas');
 
     let stream = null, torchOn = false, totalSent = 0;
-    let lastCode = '', lastAt = 0, pendingCode = '', pendingAt = 0, pass = 0, sending = false;
+    let lastCode = '', lastAt = 0, lockedCode = '', missFrames = 0, pendingCode = '', pendingAt = 0, pass = 0, sending = false;
     const history = [];
 
     function renderHist() {
@@ -205,8 +205,10 @@
       const clean = String(code || '').trim();
       if (!clean || sending) return;
       const now = Date.now();
-      if (!force && clean === lastCode && now - lastAt < 1800) return;
-      lastCode = clean; lastAt = now;
+      // Nunca volver a leer el mismo código mientras siga frente a la cámara (salvo tocando +1 unidad)
+      if (!force && clean === lockedCode) return;
+      if (!force && now - lastAt < 750) return;
+      lastCode = clean; lastAt = now; lockedCode = clean; missFrames = 0;
       sending = true;
 
       mobileBeep(1040, 0.085);
@@ -301,10 +303,14 @@
           const p = pass++;
           const hit = await decodeSource(vid, work, p % 2 === 1);
           if (hit && hit.code) {
+            missFrames = 0;
             const t = Date.now();
             const ok = hit.reliable || (hit.code === pendingCode && t - pendingAt < 1800);
             pendingCode = hit.code; pendingAt = t;
             if (ok) { pendingCode = ''; await sendBarcode(hit.code); }
+          } else if (lockedCode) {
+            missFrames++;
+            if (missFrames >= 10) { lockedCode = ''; missFrames = 0; }
           }
         }
       } catch (e) {}

@@ -405,9 +405,57 @@ function openCamScanner({ single = false, title = 'Escanear con cámara', onCode
     <div id="camBar" class="toolbar hidden" style="margin-bottom:8px"><select id="camSel" style="flex:1"></select></div>
     <div class="camwrap"><video id="camVid" autoplay muted playsinline></video><div class="cam-guide"></div></div>
     <p class="cam-msg" style="color:var(--muted);margin:10px 0 0">Iniciando cámara HD…</p>
-    <div class="row"><button class="btn primary" data-close>${single ? 'Cancelar (Esc)' : 'Listo (Esc)'}</button></div>`, { wide: false, onClose: stop });
+    <div id="camPausedActions" class="row hidden" style="margin-top:12px;justify-content:flex-end;gap:8px;flex-wrap:wrap">
+      <button type="button" class="btn" id="camPlusOne">+1 igual</button>
+      <button type="button" class="btn accent" id="camNext">Escanear otro</button>
+      <button type="button" class="btn ok" data-close>Listo, cobrar</button>
+    </div>
+    <div class="row" id="camIdleActions"><button class="btn primary" data-close>${single ? 'Cancelar (Esc)' : 'Listo (Esc)'}</button></div>`, { wide: false, onClose: stop });
   const vid = $('#camVid', m.el), msg = $('.cam-msg', m.el), sel = $('#camSel', m.el), bar = $('#camBar', m.el);
+  const pausedBar = $('#camPausedActions', m.el), idleBar = $('#camIdleActions', m.el);
+  const plusBtn = $('#camPlusOne', m.el), nextBtn = $('#camNext', m.el);
   let last = '', lastAt = 0, pass = 0, pendingCode = '', pendingAt = 0;
+  let paused = false, lastScannedCode = '', lastScannedQty = 0;
+
+  function showPaused(code) {
+    paused = true;
+    lastScannedCode = code;
+    lastScannedQty = 1;
+    const prod = S.products.find(x => x.code === code);
+    const label = prod ? `${prod.name} (${prod.askPrice ? 'Monto libre' : money(prod.price)})` : code;
+    if (msg) {
+      msg.style.color = 'var(--ok)';
+      msg.innerHTML = `<b>✔ Agregado al ticket:</b> ${esc(label)} <span style="opacity:.8">· Cámara en pausa para no cobrar doble</span>`;
+    }
+    if (pausedBar) pausedBar.classList.remove('hidden');
+    if (idleBar) idleBar.classList.add('hidden');
+    nextBtn && nextBtn.focus();
+  }
+
+  if (plusBtn) {
+    plusBtn.addEventListener('click', () => {
+      if (!lastScannedCode) return;
+      onCode && onCode(lastScannedCode, m);
+      lastScannedQty++;
+      const prod = S.products.find(x => x.code === lastScannedCode);
+      const label = prod ? prod.name : lastScannedCode;
+      if (msg) msg.innerHTML = `<b>✔ Agregado ×${lastScannedQty}:</b> ${esc(label)} <span style="opacity:.8">· Cámara en pausa</span>`;
+    });
+  }
+  if (nextBtn) {
+    nextBtn.addEventListener('click', () => {
+      paused = false;
+      last = lastScannedCode;
+      lastAt = Date.now();
+      pendingCode = '';
+      if (pausedBar) pausedBar.classList.add('hidden');
+      if (idleBar) idleBar.classList.remove('hidden');
+      if (msg) {
+        msg.style.color = 'var(--muted)';
+        msg.textContent = 'Apuntá al siguiente código a 15–20 cm con luz de frente (evitá contraluz).';
+      }
+    });
+  }
 
   async function startStream(deviceId) {
     if (stream) stream.getTracks().forEach(t => t.stop());
@@ -426,26 +474,26 @@ function openCamScanner({ single = false, title = 'Escanear con cámara', onCode
     await vid.play().catch(() => {});
     if (msg) msg.textContent = single
       ? 'Centrá el código a 15–20 cm con luz de frente (evitá contraluz de ventanas).'
-      : 'Apuntá al código a 15–20 cm con luz de frente (evitá contraluz). Podés escanear varios seguidos.';
+      : 'Apuntá al código a 15–20 cm con luz de frente (evitá contraluz). Al leer, la cámara se pausa sola.';
   }
 
   async function loop() {
     if (!alive) return;
     try {
-      if (vid.readyState >= 2) {
+      if (!paused && vid.readyState >= 2) {
         const p = pass++;
         const filters = p % 2 === 0
           ? ['none', 'contrast(2.8) brightness(1.05) grayscale(1)']
           : ['contrast(2.0) grayscale(1)', 'contrast(3.4) brightness(1.08) grayscale(1)'];
         const hit = await decodeCanvasOrVideo(vid, workCanvas, filters, { detailed: true, useMl: p % 2 === 1 });
-        if (hit && hit.code && alive) {
+        if (hit && hit.code && alive && !paused) {
           const t = Date.now();
           const confirmed = hit.reliable || (hit.code === pendingCode && t - pendingAt < 1800);
           pendingCode = hit.code; pendingAt = t;
-          if (confirmed && (hit.code !== last || t - lastAt > 2000)) {
+          if (confirmed && (hit.code !== last || t - lastAt > 1200)) {
             last = hit.code; lastAt = t; pendingCode = '';
             if (single) { beep(1040, .09); m.close(); onCode && onCode(hit.code); return; }
-            if (onCode && onCode(hit.code, m) && msg) msg.textContent = '✔ Agregado: ' + hit.code;
+            if (onCode && onCode(hit.code, m)) showPaused(hit.code);
           }
         }
       }
