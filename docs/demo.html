@@ -276,7 +276,7 @@ tr.rowlow td{background:var(--tint2)}tr.rowout td{background:rgba(229,56,79,.1)}
   </main>
 </div>
 <footer class="credit">
-  <span>¿Necesitás ayuda? <a href="https://wa.me/5493447535132?text=Hola!%20Necesito%20ayuda%20con%20Vendify." target="_blank" rel="noopener">Soporte por WhatsApp</a></span>
+  <span>¿Necesitás ayuda? <a href="https://wa.me/5493447543598?text=Hola!%20Necesito%20ayuda%20con%20Vendify." target="_blank" rel="noopener">Soporte por WhatsApp</a></span>
   <span class="dot">·</span>
   <span>Creado por <a href="https://abrilpoggio.github.io/TheWebLab/" target="_blank" rel="noopener">TheWebLab</a></span>
 </footer>
@@ -1782,7 +1782,7 @@ async function boot() {
     <input id="licKey" placeholder="XXXX-XXXX-XXXX-XXXX" autocomplete="off" maxlength="19" autofocus>
     <div class="err-t" id="licErr"></div>
     <div class="row" style="margin-top:14px"><button class="btn primary" id="licBtn" style="width:100%;font-size:20px">Activar</button></div>
-    <div class="credit">¿Necesitás ayuda? <a href="https://wa.me/5493447535132?text=Hola!%20Necesito%20activar%20mi%20licencia%20de%20Vendify." target="_blank" rel="noopener">Soporte por WhatsApp</a> · Creado por <a href="https://abrilpoggio.github.io/TheWebLab/" target="_blank" rel="noopener">TheWebLab</a></div></div>`;
+    <div class="credit">¿Necesitás ayuda? <a href="https://wa.me/5493447543598?text=Hola!%20Necesito%20activar%20mi%20licencia%20de%20Vendify." target="_blank" rel="noopener">Soporte por WhatsApp</a> · Creado por <a href="https://abrilpoggio.github.io/TheWebLab/" target="_blank" rel="noopener">TheWebLab</a></div></div>`;
   const go = async () => {
     try { const r = await call('license:activate', $('#licKey').value); if (r.ok) { box.classList.add('hidden'); startApp(); } else $('#licErr').textContent = 'Clave incorrecta para este equipo.'; }
     catch (e) { $('#licErr').textContent = e.message; }
@@ -2633,7 +2633,7 @@ async function tabSettings() {
     <button class="btn danger" id="clrDemo">${UI_ICON.trash} Borrar ventas y cierres de prueba</button></div>
   <div class="panel"><h3>Soporte y ayuda</h3>
     <p style="color:var(--muted)">¿Tenés alguna duda sobre cómo usar Vendify o necesitás activar otra computadora?</p>
-    <a class="btn accent" href="https://wa.me/5493447535132?text=Hola!%20Tengo%20una%20consulta%20sobre%20Vendify." target="_blank" rel="noopener">${UI_ICON.chat} Escribir a soporte por WhatsApp</a></div></div>`;
+    <a class="btn accent" href="https://wa.me/5493447543598?text=Hola!%20Tengo%20una%20consulta%20sobre%20Vendify." target="_blank" rel="noopener">${UI_ICON.chat} Escribir a soporte por WhatsApp</a></div></div>`;
   $('#sf').addEventListener('submit', async e => {
     e.preventDefault(); const o = Object.fromEntries(new FormData(e.target));
     try { await call('settings:save', o); $('#shopName').textContent = o.shopName; toast('Configuración guardada', 'ok'); } catch (er) { toast(er.message, 'err', 4000); }

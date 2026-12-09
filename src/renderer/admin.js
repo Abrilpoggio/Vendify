@@ -216,7 +216,7 @@ async function tabSettings() {
     <button class="btn danger" id="clrDemo">${UI_ICON.trash} Borrar ventas y cierres de prueba</button></div>
   <div class="panel"><h3>Soporte y ayuda</h3>
     <p style="color:var(--muted)">¿Tenés alguna duda sobre cómo usar Vendify o necesitás activar otra computadora?</p>
-    <a class="btn accent" href="https://wa.me/5493447535132?text=Hola!%20Tengo%20una%20consulta%20sobre%20Vendify." target="_blank" rel="noopener">${UI_ICON.chat} Escribir a soporte por WhatsApp</a></div></div>`;
+    <a class="btn accent" href="https://wa.me/5493447543598?text=Hola!%20Tengo%20una%20consulta%20sobre%20Vendify." target="_blank" rel="noopener">${UI_ICON.chat} Escribir a soporte por WhatsApp</a></div></div>`;
   $('#sf').addEventListener('submit', async e => {
     e.preventDefault(); const o = Object.fromEntries(new FormData(e.target));
     try { await call('settings:save', o); $('#shopName').textContent = o.shopName; toast('Configuración guardada', 'ok'); } catch (er) { toast(er.message, 'err', 4000); }

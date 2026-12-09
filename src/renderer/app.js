@@ -79,7 +79,7 @@ async function boot() {
     <input id="licKey" placeholder="XXXX-XXXX-XXXX-XXXX" autocomplete="off" maxlength="19" autofocus>
     <div class="err-t" id="licErr"></div>
     <div class="row" style="margin-top:14px"><button class="btn primary" id="licBtn" style="width:100%;font-size:20px">Activar</button></div>
-    <div class="credit">¿Necesitás ayuda? <a href="https://wa.me/5493447535132?text=Hola!%20Necesito%20activar%20mi%20licencia%20de%20Vendify." target="_blank" rel="noopener">Soporte por WhatsApp</a> · Creado por <a href="https://abrilpoggio.github.io/TheWebLab/" target="_blank" rel="noopener">TheWebLab</a></div></div>`;
+    <div class="credit">¿Necesitás ayuda? <a href="https://wa.me/5493447543598?text=Hola!%20Necesito%20activar%20mi%20licencia%20de%20Vendify." target="_blank" rel="noopener">Soporte por WhatsApp</a> · Creado por <a href="https://abrilpoggio.github.io/TheWebLab/" target="_blank" rel="noopener">TheWebLab</a></div></div>`;
   const go = async () => {
     try { const r = await call('license:activate', $('#licKey').value); if (r.ok) { box.classList.add('hidden'); startApp(); } else $('#licErr').textContent = 'Clave incorrecta para este equipo.'; }
     catch (e) { $('#licErr').textContent = e.message; }
