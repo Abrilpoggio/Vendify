@@ -68,13 +68,15 @@
     if (useMl && window.decodeCurvedOrBlurryEan) {
       try {
         const ml = window.decodeCurvedOrBlurryEan(source);
-        if (ml && ml.code) return { code: ml.code, reliable: ml.score >= 0.82 };
+        if (ml && ml.code) return { code: ml.code, reliable: false };
       } catch (e) {}
     }
     return null;
   }
 
-  function mountPhoneScannerPage({ mode = 'lan', token = '', shopName = 'Vendify', demoProducts = [] } = {}) {
+  function mountPhoneScannerPage({ mode = 'lan', token = '', relayTopic = '', shopName = 'Vendify', demoProducts = [] } = {}) {
+    const isLive = mode === 'lan' || mode === 'relay';
+    const deviceName = /iPhone/i.test(navigator.userAgent) ? 'iPhone' : /iPad/i.test(navigator.userAgent) ? 'iPad' : /Android/i.test(navigator.userAgent) ? 'Celular Android' : 'Celular';
     document.title = `${shopName} · Lector Celular`;
     let vp = document.querySelector('meta[name="viewport"]');
     if (!vp) { vp = document.createElement('meta'); vp.name = 'viewport'; document.head.appendChild(vp); }
@@ -128,7 +130,7 @@
       <div class="m-app">
         <div class="m-top">
           <div class="m-brand"><img src="assets/logo.png" alt="Vendify"><span class="m-shop" id="mShop">${esc(shopName)}</span></div>
-          <div class="m-pill" id="mPill"><span class="dot"></span><span id="mPillTxt">${mode === 'lan' ? 'Conectado a Caja' : 'Vista previa Demo'}</span></div>
+          <div class="m-pill" id="mPill"><span class="dot"></span><span id="mPillTxt">${isLive ? 'Conectado a Caja' : 'Vista previa Demo'}</span></div>
         </div>
 
         <div class="m-cam" id="mCamBox">
@@ -143,9 +145,9 @@
 
         <div class="m-hit" id="mHit">
           <div class="m-hit-main">
-            <div class="m-hit-lbl" id="mHitLbl">${mode === 'lan' ? 'Listo para escanear' : 'Modo prueba en celular'}</div>
+            <div class="m-hit-lbl" id="mHitLbl">${isLive ? 'Listo para escanear' : 'Modo prueba en celular'}</div>
             <div class="m-hit-nm" id="mHitNm">Apuntá al código de barras</div>
-            <div class="m-hit-sub" id="mHitSub">${mode === 'lan' ? 'Cada lectura se suma al instante en la PC' : 'En Windows envía cada código directo a tu PC por Wi-Fi'}</div>
+            <div class="m-hit-sub" id="mHitSub">${isLive ? 'Cada lectura se suma al instante en la PC' : 'En Windows envía cada código directo a tu PC'}</div>
           </div>
           <button type="button" class="m-again" id="mAgain" style="display:none">+1 unidad</button>
         </div>
@@ -229,6 +231,15 @@
           prod = data.product || null;
           pill.classList.remove('off');
           pillTxt.textContent = 'Conectado a Caja';
+        } else if (mode === 'relay' && relayTopic) {
+          const r = await fetch('https://ntfy.sh/' + encodeURIComponent(relayTopic), {
+            method: 'POST',
+            body: JSON.stringify({ type: 'scan', code: clean, device: deviceName }),
+          });
+          if (!r.ok) throw new Error(r.status === 429 ? 'Límite diario alcanzado' : 'Sin conexión con la PC');
+          prod = demoProducts.find(p => p.code === clean) || null;
+          pill.classList.remove('off');
+          pillTxt.textContent = 'Conectado a Caja';
         } else {
           prod = demoProducts.find(p => p.code === clean) || null;
           try { new BroadcastChannel('vendify-demo-phone').postMessage({ type: 'scan', code: clean }); } catch (e) {}
@@ -236,11 +247,11 @@
 
         totalSent++;
         hitBox.classList.add('ok');
-        hitLbl.textContent = mode === 'lan' ? '✔ Enviado a la Caja' : '✔ Código leído con éxito';
+        hitLbl.textContent = isLive ? '✔ Enviado a la Caja' : '✔ Código leído con éxito';
         hitNm.textContent = prod ? prod.name : 'Código ' + clean;
         hitSub.textContent = prod
           ? (prod.askPrice ? 'Monto libre' : money(prod.price)) + ' · ' + clean
-          : (mode === 'lan' ? 'Enviado a la PC para cargar o buscar' : 'Leído perfectamente por la cámara');
+          : (isLive ? 'Enviado a la PC para sumar o cargar' : 'Leído perfectamente por la cámara');
         againBtn.style.display = 'inline-block';
         againBtn.onclick = () => sendBarcode(clean, { force: true });
 
@@ -366,6 +377,11 @@
       };
       ping();
       setInterval(ping, 8000);
+    } else if (mode === 'relay' && relayTopic) {
+      fetch('https://ntfy.sh/' + encodeURIComponent(relayTopic), {
+        method: 'POST',
+        body: JSON.stringify({ type: 'connected', device: deviceName }),
+      }).catch(() => {});
     }
 
     startCamera().then(scanLoop);

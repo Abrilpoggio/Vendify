@@ -63,11 +63,21 @@ const S = { products: [], cart: [], view: 'pos', adminTab: 'stats', phone: { run
 
 /* ===== Licencia ===== */
 async function boot() {
-  if (new URLSearchParams(location.search).get('mobile') === '1' && window.mountPhoneScannerPage) {
+  const qParams = new URLSearchParams(location.search);
+  if (qParams.get('mobile') === '1' && window.mountPhoneScannerPage) {
     const cfg = await call('config:get');
     const prods = await call('products:list');
-    try { new BroadcastChannel('vendify-demo-phone').postMessage({ type: 'connected' }); } catch (e) {}
-    window.mountPhoneScannerPage({ mode: 'demo', shopName: cfg.shopName, demoProducts: prods });
+    const relayTopic = (qParams.get('s') || '').replace(/[^a-zA-Z0-9_-]/g, '');
+    const shopParam = qParams.get('shop') || '';
+    if (!relayTopic) {
+      try { new BroadcastChannel('vendify-demo-phone').postMessage({ type: 'connected' }); } catch (e) {}
+    }
+    window.mountPhoneScannerPage({
+      mode: relayTopic ? 'relay' : 'demo',
+      relayTopic,
+      shopName: shopParam || cfg.shopName,
+      demoProducts: prods,
+    });
     return;
   }
   const st = await call('license:status');
@@ -401,7 +411,7 @@ async function decodeCanvasOrVideo(source, workCanvas, filters = ['none', 'contr
   if (useMl && window.decodeCurvedOrBlurryEan) {
     try {
       const ml = window.decodeCurvedOrBlurryEan(source);
-      if (ml && ml.code) return wrapHit(ml.code, ml.score >= 0.82, ml.score);
+      if (ml && ml.code) return wrapHit(ml.code, false, ml.score);
     } catch (e) {}
   }
   return null;
@@ -610,11 +620,59 @@ if (window.native && window.native.onPhoneScan) {
   } catch (e) {}
 }
 
-async function openPhoneScannerModal() {
+let relayEs = null, relayTopic = '', relayScans = 0, relayDevice = '';
+
+function makeRelayTopic() {
+  const b = new Uint8Array(12);
+  crypto.getRandomValues(b);
+  return 'vf_' + Array.from(b, x => x.toString(16).padStart(2, '0')).join('');
+}
+
+function stopRelayPhone() {
+  if (relayEs) { try { relayEs.close(); } catch (e) {} relayEs = null; }
+  relayTopic = ''; relayScans = 0; relayDevice = '';
+  updatePhoneBadge({ running: false, connected: false, scanCount: 0 });
+}
+
+function ensureRelayPhone() {
+  if (!relayTopic) relayTopic = makeRelayTopic();
+  if (!relayEs) {
+    relayEs = new EventSource('https://ntfy.sh/' + encodeURIComponent(relayTopic) + '/sse');
+    relayEs.onmessage = ev => {
+      try {
+        const outer = JSON.parse(ev.data);
+        if (!outer || outer.event !== 'message' || !outer.message) return;
+        const msg = JSON.parse(outer.message);
+        if (!msg || typeof msg !== 'object') return;
+        if (msg.device) relayDevice = String(msg.device).slice(0, 32);
+        if (msg.type === 'connected') {
+          updatePhoneBadge({ running: true, connected: true, deviceLabel: relayDevice || 'Celular', scanCount: relayScans });
+        } else if (msg.type === 'scan' && msg.code) {
+          relayScans++;
+          updatePhoneBadge({ running: true, connected: true, deviceLabel: relayDevice || 'Celular', scanCount: relayScans });
+          handleIncomingPhoneScan(msg.code);
+        }
+      } catch (e) {}
+    };
+    updatePhoneBadge({ running: true, connected: false, scanCount: relayScans });
+  }
+  const shop = ($('#shopName') && $('#shopName').textContent.trim()) || 'Vendify';
+  const baseUrl = /^https?:/i.test(location.protocol)
+    ? new URL('?mobile=1', location.href).href
+    : 'https://vendify.vendifyapp.workers.dev/demo?mobile=1';
+  const u = new URL(baseUrl);
+  u.searchParams.set('s', relayTopic);
+  if (shop && !/^https?:/i.test(location.protocol)) u.searchParams.set('shop', shop);
+  return u.href;
+}
+
+async function openPhoneScannerModal({ forceLan = false } = {}) {
   if (activePhoneModal) return;
   const hasNativeBridge = !!(window.native && window.native.phoneStart);
 
-  if (hasNativeBridge) {
+  // Modo respaldo 100% offline (Wi-Fi local, solo si el usuario lo elige explícitamente en Windows sin internet)
+  if (forceLan && hasNativeBridge) {
+    stopRelayPhone();
     let st;
     try {
       st = await window.native.phoneStart();
@@ -623,7 +681,7 @@ async function openPhoneScannerModal() {
       toast('No se pudo iniciar el lector Wi-Fi: ' + (err.message || err), 'err', 4000);
       return;
     }
-    const m = openModal(`<h2>${UI_ICON.phone} Usar celular como lector inalámbrico</h2>
+    const m = openModal(`<h2>${UI_ICON.phone} Lector celular (Modo Wi-Fi sin internet)</h2>
       <div class="phone-grid">
         <div class="qr-card">
           <div id="phQrBox">${window.makeQrSvg ? window.makeQrSvg(st.url) : ''}</div>
@@ -634,17 +692,16 @@ async function openPhoneScannerModal() {
         <div>
           <div class="phone-pill ${st.connected ? 'live' : ''}" id="phStatusPill"></div>
           <ol class="phone-steps">
-            <li>Conectá tu celular al <b>mismo Wi-Fi</b> que esta computadora <i>(100% local: no gasta datos ni requiere instalar ninguna app)</i>.</li>
-            <li>Abrí la cámara del teléfono y <b>escaneá el código QR</b> de la izquierda.</li>
-            <li><i>Solo la primera vez:</i> si el navegador del celu dice «Conexión privada», tocá <b>Opciones avanzadas → Continuar</b> (es tu propia PC en red local).</li>
+            <li>Conectá tu celular al <b>mismo Wi-Fi</b> que esta PC (funciona sin internet).</li>
+            <li>Escaneá el QR con tu teléfono. Si aparece «Conexión no privada», tocá <b>Mostrar detalles / Opciones avanzadas → Continuar</b>.</li>
           </ol>
-          <div class="phone-feed" id="phoneLiveFeed">Apuntá el celular a cualquier código de barras: cada lectura caerá directo en tu ticket con sonido.</div>
-          <p style="margin:9px 0 0;color:var(--muted);font-size:12.5px">Tip: si Windows te consulta por el Firewall la primera vez, tildá «Redes privadas» y tocá Permitir acceso.</p>
+          <div class="phone-feed" id="phoneLiveFeed">Cada lectura caerá directo en tu ticket.</div>
         </div>
       </div>
       <div class="row">
-        <button type="button" class="btn danger" id="phStopBtn">Desconectar lector</button>
-        <button type="button" class="btn primary" data-close>Listo, dejar activo</button>
+        <button type="button" class="btn" id="phBackHttps">Volver a conexión directa segura</button>
+        <button type="button" class="btn danger" id="phStopBtn">Desconectar</button>
+        <button type="button" class="btn primary" data-close>Listo</button>
       </div>`, { wide: true, onClose: () => { activePhoneModal = null; if (!modalOpen()) $('#search').focus(); } });
 
     activePhoneModal = m;
@@ -661,57 +718,82 @@ async function openPhoneScannerModal() {
       if (urlTxt && cur.url) urlTxt.textContent = cur.url;
     };
     m.refreshStatus(st);
-
     const ipSel = $('#phIpSel', m.el);
-    if (ipSel) {
-      ipSel.addEventListener('change', async () => {
-        const next = await window.native.phoneSetIp(ipSel.value);
-        updatePhoneBadge(next);
-      });
-    }
+    if (ipSel) ipSel.addEventListener('change', async () => updatePhoneBadge(await window.native.phoneSetIp(ipSel.value)));
+    $('#phBackHttps', m.el).addEventListener('click', async () => {
+      await window.native.phoneStop();
+      m.close();
+      openPhoneScannerModal({ forceLan: false });
+    });
     $('#phStopBtn', m.el).addEventListener('click', async () => {
-      const stopped = await window.native.phoneStop();
-      updatePhoneBadge(stopped);
+      updatePhoneBadge(await window.native.phoneStop());
       m.close();
       toast('Lector celular desconectado');
     });
     return;
   }
 
-  // Modo DEMO web (navegador sin servidor Node local): muestra el QR hacia la vista móvil real + simulador en 1 clic
-  const demoMobileUrl = /^https?:/i.test(location.protocol)
-    ? new URL('?mobile=1', location.href).href
-    : 'https://abrilpoggio.github.io/Vendify/demo.html?mobile=1';
+  // Modo principal: Enlace HTTPS oficial de Vendify (candado seguro, CERO carteles rojos en iPhone/Android, funciona con Wi-Fi o 4G/5G)
+  const phoneUrl = ensureRelayPhone();
+  const isConn = !!(S.phone && S.phone.connected);
   const m = openModal(`<h2>${UI_ICON.phone} Usar celular como lector inalámbrico</h2>
     <div class="phone-grid">
       <div class="qr-card">
-        <div>${window.makeQrSvg ? window.makeQrSvg(demoMobileUrl) : ''}</div>
-        <div class="qr-url">${esc(demoMobileUrl)}</div>
+        <div id="phQrBox">${window.makeQrSvg ? window.makeQrSvg(phoneUrl) : ''}</div>
+        <div class="qr-url">${esc(phoneUrl)}</div>
       </div>
       <div>
-        <div class="phone-pill live"><span class="phone-dot"></span> Vista previa en Demo interactiva</div>
-        <p style="margin:10px 0 8px;font-size:14.5px;line-height:1.45">En <b>Vendify para Windows</b>, este código QR conecta tu celular directo con la computadora usando el <b>Wi-Fi del local</b> (100% sin internet, sin servidores externos y sin bajar apps).</p>
+        <div class="phone-pill ${isConn ? 'live' : ''}" id="phStatusPill"></div>
         <ol class="phone-steps">
-          <li><b>Probalo en tu celu ahora:</b> escaneá este QR con tu teléfono para ver y probar la pantalla lectora móvil real con tu cámara trasera.</li>
-          <li><b>Probalo en esta Caja:</b> tocá el botón naranja de abajo para simular cómo cae un producto escaneado desde el celular directo al ticket:</li>
+          <li>Abrí la cámara de tu <b>iPhone o Android</b> y escaneá este código QR <i>(no necesitás instalar ninguna app)</i>.</li>
+          <li>Tocá el enlace seguro de Vendify: <b>este cartel se cierra solo</b> apenas se conecta tu celular.</li>
+          <li>Apuntá a cualquier producto y cada lectura <b>caerá al instante en tu ticket</b> con sonido.</li>
         </ol>
-        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">
-          <button type="button" class="btn accent" id="phDemoSim">${UI_ICON.bolt} Simular disparo desde el celular</button>
-        </div>
-        <div class="phone-feed" id="phoneLiveFeed">Listo para recibir lecturas del celular.</div>
+        <div class="phone-feed" id="phoneLiveFeed">Funciona por Wi-Fi o datos móviles (4G/5G), sin carteles de advertencia.</div>
+        ${hasNativeBridge ? '<p style="margin:10px 0 0;font-size:12.5px;color:var(--muted)">¿Se cortó internet en el local? <a href="#" id="phUseLan" style="color:var(--accent-t);font-weight:700">Usar modo Wi-Fi local sin internet</a></p>' : '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px"><button type="button" class="btn accent" id="phDemoSim">' + UI_ICON.bolt + ' Simular disparo desde el celular</button></div>'}
       </div>
     </div>
-    <div class="row"><button type="button" class="btn primary" data-close>Listo (Esc)</button></div>`,
+    <div class="row">
+      <button type="button" class="btn danger" id="phStopBtn">Desconectar lector</button>
+      <button type="button" class="btn primary" data-close>Listo (Esc)</button>
+    </div>`,
     { wide: true, onClose: () => { activePhoneModal = null; if (!modalOpen()) $('#search').focus(); } });
 
   activePhoneModal = m;
-  $('#phDemoSim', m.el).addEventListener('click', () => {
-    const candidates = S.products.filter(p => p.code && !p.quick && !p.askPrice);
-    const pick = candidates.length ? candidates[demoSimIdx++ % candidates.length] : S.products[0];
-    if (!pick) return;
-    updatePhoneBadge({ running: true, connected: true, deviceLabel: 'Celular (Demo)' });
-    handleIncomingPhoneScan(pick.code);
+  m.refreshStatus = cur => {
+    const pill = $('#phStatusPill', m.el);
+    if (pill) {
+      pill.className = 'phone-pill' + (cur.connected ? ' live' : '');
+      pill.innerHTML = cur.connected
+        ? `<span class="phone-dot"></span> ¡${esc(cur.deviceLabel || 'Celular')} conectado!${cur.scanCount ? ` · ${cur.scanCount} lecturas` : ' · Ya podés escanear'}`
+        : '⏳ Esperando que escanees el QR con tu celular…';
+    }
+  };
+  m.refreshStatus(S.phone || { running: true, connected: false });
+
+  $('#phStopBtn', m.el).addEventListener('click', () => {
+    stopRelayPhone();
+    m.close();
+    toast('Lector celular desconectado');
   });
+  const lanLink = $('#phUseLan', m.el);
+  if (lanLink) {
+    lanLink.addEventListener('click', e => {
+      e.preventDefault();
+      m.close();
+      openPhoneScannerModal({ forceLan: true });
+    });
+  }
+  const simBtn = $('#phDemoSim', m.el);
+  if (simBtn) {
+    simBtn.addEventListener('click', () => {
+      const candidates = S.products.filter(p => p.code && !p.quick && !p.askPrice);
+      const pick = candidates.length ? candidates[demoSimIdx++ % candidates.length] : S.products[0];
+      if (!pick) return;
+      updatePhoneBadge({ running: true, connected: true, deviceLabel: 'Celular (Demo)' });
+      handleIncomingPhoneScan(pick.code);
+    });
+  }
 }
 
 $('#btnPhone').addEventListener('click', () => {
