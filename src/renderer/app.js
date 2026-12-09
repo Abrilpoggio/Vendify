@@ -403,57 +403,49 @@ function openCamScanner({ single = false, title = 'Escanear con cámara', onCode
   };
   const m = openModal(`<h2>${UI_ICON.scan} ${esc(title)}</h2>
     <div id="camBar" class="toolbar hidden" style="margin-bottom:8px"><select id="camSel" style="flex:1"></select></div>
-    <div class="camwrap"><video id="camVid" autoplay muted playsinline></video><div class="cam-guide"></div></div>
-    <p class="cam-msg" style="color:var(--muted);margin:10px 0 0">Iniciando cámara HD…</p>
-    <div id="camPausedActions" class="row hidden" style="margin-top:12px;justify-content:flex-end;gap:8px;flex-wrap:wrap">
-      <button type="button" class="btn" id="camPlusOne">+1 igual</button>
-      <button type="button" class="btn accent" id="camNext">Escanear otro</button>
-      <button type="button" class="btn ok" data-close>Listo, cobrar</button>
+    <div class="camwrap" style="position:relative">
+      <video id="camVid" autoplay muted playsinline></video>
+      <div class="cam-guide"></div>
+      <div id="camFlash" style="position:absolute;inset:0;display:none;flex-direction:column;align-items:center;justify-content:center;gap:6px;padding:18px;text-align:center;background:rgba(15,46,40,.92);color:#fff;z-index:4;backdrop-filter:blur(3px)">
+        <div style="font-size:38px;line-height:1">✔</div>
+        <div id="camFlashNm" style="font-size:21px;font-weight:800"></div>
+        <div id="camFlashSub" style="font-size:15px;color:#bbf7d0;font-weight:700"></div>
+      </div>
     </div>
-    <div class="row" id="camIdleActions"><button class="btn primary" data-close>${single ? 'Cancelar (Esc)' : 'Listo (Esc)'}</button></div>`, { wide: false, onClose: stop });
+    <p class="cam-msg" style="color:var(--muted);margin:10px 0 0">Iniciando cámara HD…</p>
+    <div class="row" style="justify-content:flex-end;gap:8px">
+      ${single ? '' : '<button type="button" class="btn hidden" id="camPlusOne">+1 igual</button>'}
+      <button class="btn primary" data-close>${single ? 'Cancelar (Esc)' : 'Listo (Esc)'}</button>
+    </div>`, { wide: false, onClose: stop });
   const vid = $('#camVid', m.el), msg = $('.cam-msg', m.el), sel = $('#camSel', m.el), bar = $('#camBar', m.el);
-  const pausedBar = $('#camPausedActions', m.el), idleBar = $('#camIdleActions', m.el);
-  const plusBtn = $('#camPlusOne', m.el), nextBtn = $('#camNext', m.el);
-  let last = '', lastAt = 0, pass = 0, pendingCode = '', pendingAt = 0;
-  let paused = false, lastScannedCode = '', lastScannedQty = 0;
+  const flash = $('#camFlash', m.el), flashNm = $('#camFlashNm', m.el), flashSub = $('#camFlashSub', m.el);
+  const plusBtn = $('#camPlusOne', m.el);
+  let last = '', lastAt = 0, lockedCode = '', missFrames = 0, pass = 0, pendingCode = '', pendingAt = 0;
+  let flashTimer = null, holdUntil = 0;
 
-  function showPaused(code) {
-    paused = true;
-    lastScannedCode = code;
-    lastScannedQty = 1;
+  function showCamFeedback(code) {
     const prod = S.products.find(x => x.code === code);
-    const label = prod ? `${prod.name} (${prod.askPrice ? 'Monto libre' : money(prod.price)})` : code;
+    const nm = prod ? prod.name : code;
+    const sub = prod ? (prod.askPrice ? 'Cargado al ticket' : money(prod.price) + ' · Cargado al ticket') : 'Cargado al ticket';
+    if (flash && flashNm && flashSub) {
+      flashNm.textContent = nm;
+      flashSub.textContent = sub;
+      flash.style.display = 'flex';
+      holdUntil = Date.now() + 1400;
+      clearTimeout(flashTimer);
+      flashTimer = setTimeout(() => { if (flash) flash.style.display = 'none'; }, 1400);
+    }
     if (msg) {
       msg.style.color = 'var(--ok)';
-      msg.innerHTML = `<b>✔ Agregado al ticket:</b> ${esc(label)} <span style="opacity:.8">· Cámara en pausa para no cobrar doble</span>`;
+      msg.innerHTML = `<b>✔ Cargado:</b> ${esc(nm)} — retirá el producto o pasá el siguiente.`;
     }
-    if (pausedBar) pausedBar.classList.remove('hidden');
-    if (idleBar) idleBar.classList.add('hidden');
-    nextBtn && nextBtn.focus();
+    if (plusBtn) plusBtn.classList.remove('hidden');
   }
 
   if (plusBtn) {
     plusBtn.addEventListener('click', () => {
-      if (!lastScannedCode) return;
-      onCode && onCode(lastScannedCode, m);
-      lastScannedQty++;
-      const prod = S.products.find(x => x.code === lastScannedCode);
-      const label = prod ? prod.name : lastScannedCode;
-      if (msg) msg.innerHTML = `<b>✔ Agregado ×${lastScannedQty}:</b> ${esc(label)} <span style="opacity:.8">· Cámara en pausa</span>`;
-    });
-  }
-  if (nextBtn) {
-    nextBtn.addEventListener('click', () => {
-      paused = false;
-      last = lastScannedCode;
-      lastAt = Date.now();
-      pendingCode = '';
-      if (pausedBar) pausedBar.classList.add('hidden');
-      if (idleBar) idleBar.classList.remove('hidden');
-      if (msg) {
-        msg.style.color = 'var(--muted)';
-        msg.textContent = 'Apuntá al siguiente código a 15–20 cm con luz de frente (evitá contraluz).';
-      }
+      if (!last) return;
+      if (onCode && onCode(last, m)) showCamFeedback(last);
     });
   }
 
@@ -474,27 +466,32 @@ function openCamScanner({ single = false, title = 'Escanear con cámara', onCode
     await vid.play().catch(() => {});
     if (msg) msg.textContent = single
       ? 'Centrá el código a 15–20 cm con luz de frente (evitá contraluz de ventanas).'
-      : 'Apuntá al código a 15–20 cm con luz de frente (evitá contraluz). Al leer, la cámara se pausa sola.';
+      : 'Apuntá al código a 15–20 cm con luz de frente. Podés pasar varios productos seguidos.';
   }
 
   async function loop() {
     if (!alive) return;
     try {
-      if (!paused && vid.readyState >= 2) {
+      if (vid.readyState >= 2 && Date.now() >= holdUntil) {
         const p = pass++;
         const filters = p % 2 === 0
           ? ['none', 'contrast(2.8) brightness(1.05) grayscale(1)']
           : ['contrast(2.0) grayscale(1)', 'contrast(3.4) brightness(1.08) grayscale(1)'];
         const hit = await decodeCanvasOrVideo(vid, workCanvas, filters, { detailed: true, useMl: p % 2 === 1 });
-        if (hit && hit.code && alive && !paused) {
+        if (hit && hit.code && alive) {
+          missFrames = 0;
           const t = Date.now();
           const confirmed = hit.reliable || (hit.code === pendingCode && t - pendingAt < 1800);
           pendingCode = hit.code; pendingAt = t;
-          if (confirmed && (hit.code !== last || t - lastAt > 1200)) {
-            last = hit.code; lastAt = t; pendingCode = '';
+          // Nunca duplica el mismo código mientras siga frente a la cámara
+          if (confirmed && hit.code !== lockedCode && t - lastAt > 800) {
+            last = hit.code; lastAt = t; lockedCode = hit.code; pendingCode = '';
             if (single) { beep(1040, .09); m.close(); onCode && onCode(hit.code); return; }
-            if (onCode && onCode(hit.code, m)) showPaused(hit.code);
+            if (onCode && onCode(hit.code, m)) showCamFeedback(hit.code);
           }
+        } else if (lockedCode) {
+          missFrames++;
+          if (missFrames >= 8) { lockedCode = ''; missFrames = 0; }
         }
       }
     } catch (e) {}
