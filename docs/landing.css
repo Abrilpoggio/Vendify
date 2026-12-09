@@ -917,8 +917,9 @@ body.dark .cta-box {
 /* ===== Responsive ===== */
 @media (max-width: 980px) {
   .hero-grid,
-  .pricing-layout {
-    grid-template-columns: 1fr;
+  .pricing-layout,
+  .req-box {
+    grid-template-columns: 1fr !important;
   }
   .features-grid,
   .scan-grid,
