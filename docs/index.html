@@ -301,7 +301,7 @@
                 ¿Preferís transferencia? Hablanos por WhatsApp
               </a>
               <p class="fine">Aceptamos Mercado Pago (dinero en cuenta, débito o crédito) y transferencia bancaria.</p>
-              <p class="fine" style="margin-top:6px">¿Ya pagaste? <a href="gracias.html" style="color:var(--orange);font-weight:700;text-decoration:underline">Descargá Vendify y activá tu licencia acá →</a></p>
+              <p class="fine" id="postPayBox" style="margin-top:8px;display:none;background:var(--bg-soft);border:1px solid rgba(253,124,26,.45);padding:10px 12px;border-radius:12px">¿Ya completaste el pago en Mercado Pago? <a href="gracias.html" style="color:var(--orange);font-weight:800;text-decoration:underline">Continuar a la descarga y activación →</a></p>
             </div>
           </div>
 
@@ -426,6 +426,16 @@
         el.href = 'https://wa.me/' + WA_NUMBER + '?text=' + encodeURIComponent(msg);
         el.target = '_blank';
         el.rel = 'noopener';
+      });
+
+      const postPayBox = document.getElementById('postPayBox');
+      function showPostPay() { if (postPayBox) postPayBox.style.display = 'block'; }
+      if (sessionStorage.getItem('vendifyMpClicked') === '1') showPostPay();
+      document.querySelectorAll('[data-mp]').forEach(el => {
+        el.addEventListener('click', () => {
+          try { sessionStorage.setItem('vendifyMpClicked', '1'); } catch (e) {}
+          showPostPay();
+        });
       });
 
       // Selector de capturas + sincronización con modo día / noche azul (noche por defecto)
