@@ -261,9 +261,11 @@ $('#btnAddQuick').addEventListener('click', () => {
         <label class="f">Precio de venta ($) *</label>
         <input type="number" step="any" min="0" name="price" class="big-input" placeholder="0">
       </div>
+      ${renderIconPicker('')}
       <div class="row"><button type="button" class="btn" data-close>Cancelar</button><button class="btn primary">Agregar a Acceso Rápido</button></div>
-    </form>`);
-  const nameInp = $('[name=name]', m.el), modeSel = $('#qMode', m.el), pw = $('#qPriceWrap', m.el), priceInp = $('[name=price]', m.el);
+    </form>`, { wide: true });
+  bindIconPicker(m.el);
+  const nameInp = $('[name=name]', m.el), modeSel = $('#qMode', m.el), pw = $('#qPriceWrap', m.el), priceInp = $('[name=price]', m.el), iconInp = $('[name=icon]', m.el);
   nameInp.focus();
   modeSel.addEventListener('change', () => { pw.classList.toggle('hidden', modeSel.value === 'ask'); });
   $('#qf', m.el).addEventListener('submit', async ev => {
@@ -272,7 +274,7 @@ $('#btnAddQuick').addEventListener('click', () => {
     const price = ask ? 0 : pnum(priceInp.value);
     if (!ask && !(price > 0)) { toast('Ingresá un precio mayor a 0', 'warn'); priceInp.focus(); return; }
     try {
-      await call('products:save', { name: nameInp.value.trim(), category: 'Sueltos', cost: 0, price, stock: null, minStock: 0, quick: true, askPrice: ask });
+      await call('products:save', { name: nameInp.value.trim(), category: 'Sueltos', cost: 0, price, stock: null, minStock: 0, quick: true, askPrice: ask, icon: iconInp ? iconInp.value : '' });
       m.close(); await loadProducts(); toast('Acceso rápido agregado', 'ok');
     } catch (er) { toast(er.message, 'err', 4000); }
   });

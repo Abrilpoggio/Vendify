@@ -209,8 +209,58 @@ const PROD_RULES = [
   [/cuidado|higiene|desodor|jabon|dent|shampoo|repelent|off\b|pañuel|toallit|preserv|ibuprof|curit/, 'care'],
 ];
 
+const ICON_CHOICES = [
+  ['', 'Auto'],
+  ['bread', 'Panadería'],
+  ['candy', 'Golosinas'],
+  ['choco', 'Chocolate'],
+  ['cookie', 'Galletitas'],
+  ['snack', 'Snacks'],
+  ['soda', 'Bebidas'],
+  ['water', 'Agua'],
+  ['juice', 'Jugo'],
+  ['beer', 'Cerveza/Vino'],
+  ['pantry', 'Almacén'],
+  ['dairy', 'Lácteos'],
+  ['produce', 'Verdulería'],
+  ['ice', 'Hielo/Helado'],
+  ['clean', 'Limpieza'],
+  ['care', 'Higiene'],
+  ['stationery', 'Librería'],
+  ['pet', 'Mascotas'],
+  ['topup', 'Carga/Serv.'],
+  ['bag', 'Bolsa'],
+  ['cigar', 'Cigarrillos'],
+  ['flame', 'Encendedor'],
+  ['battery', 'Pilas'],
+  ['tag', 'Oferta/Otro'],
+];
+
 function prodIcon(p) {
-  const t = norm((p.name || '') + ' ' + (p.category || ''));
+  if (p && p.icon && PROD_ICON[p.icon]) return PROD_ICON[p.icon];
+  const t = norm(((p && p.name) || '') + ' ' + ((p && p.category) || ''));
   const hit = PROD_RULES.find(r => r[0].test(t));
   return PROD_ICON[hit ? hit[1] : 'item'];
+}
+
+function renderIconPicker(selected = '') {
+  const cur = PROD_ICON[selected] ? selected : '';
+  return `<label class="f">Ícono visual <span style="font-weight:500;color:var(--muted)">(opcional — en Auto se elige solo)</span></label>
+    <input type="hidden" name="icon" value="${cur}">
+    <div class="ic-grid" role="radiogroup" aria-label="Elegir ícono">
+      ${ICON_CHOICES.map(([k, lbl]) => `<button type="button" class="ic-opt ${k === cur ? 'active' : ''}" data-ic-pick="${k}" title="${lbl}">
+        ${k ? `<span class="ic-svg">${PROD_ICON[k]}</span>` : `<span class="ic-auto">${UI_ICON.spark}</span>`}
+        <small>${lbl}</small>
+      </button>`).join('')}
+    </div>`;
+}
+
+function bindIconPicker(root) {
+  const inp = root.querySelector('[name=icon]');
+  const btns = [...root.querySelectorAll('[data-ic-pick]')];
+  btns.forEach(b => b.addEventListener('click', () => {
+    btns.forEach(x => x.classList.remove('active'));
+    b.classList.add('active');
+    if (inp) inp.value = b.dataset.icPick || '';
+  }));
 }

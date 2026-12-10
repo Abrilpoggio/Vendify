@@ -82,6 +82,14 @@ input::placeholder{color:var(--muted)}
 .quick{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
 .qcard{position:relative;animation:pop .4s cubic-bezier(.3,1.6,.5,1) backwards}
 .qbtn{width:100%;height:100%;background:var(--panel);border:1px solid var(--line);color:var(--text);border-radius:18px;padding:14px 10px;font:inherit;font-weight:700;font-size:15.5px;cursor:pointer;min-height:104px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;transition:transform .18s cubic-bezier(.3,1.7,.5,1),border-color .2s,box-shadow .2s}
+.ic-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(68px,1fr));gap:6px;max-height:164px;overflow-y:auto;padding:6px;background:var(--panel2);border:1px solid var(--line);border-radius:14px;margin-top:4px}
+.ic-opt{background:var(--panel);border:1.5px solid var(--line);color:var(--text);border-radius:11px;padding:6px 4px;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;font:inherit;transition:border-color .15s,transform .12s,background .15s}
+.ic-opt:hover{border-color:var(--sky)}
+.ic-opt.active{border-color:var(--orange);background:var(--tint2);box-shadow:0 0 0 2px rgba(253,124,26,.22)}
+.ic-opt .ic-svg svg{width:28px;height:28px;display:block}
+.ic-opt .ic-auto{height:28px;display:flex;align-items:center;justify-content:center;color:var(--orange)}
+.ic-opt small{font-size:10.5px;font-weight:700;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+.ic-opt.active small{color:var(--text)}
 .qbtn .em{width:48px;height:48px;border-radius:15px;display:grid;place-items:center;background:var(--tint1);color:var(--text);margin-bottom:4px;transition:transform .25s cubic-bezier(.3,1.8,.5,1)}
 .qbtn .em .pi{width:34px;height:34px}
 .qcard:nth-child(3n+2) .qbtn .em{background:var(--tint2)}.qcard:nth-child(3n+3) .qbtn .em{background:var(--tint3)}
@@ -573,6 +581,7 @@ function createApi(store, license) {
         cost: Math.max(0, num(p.cost)), price: Math.max(0, num(p.price)),
         stock: p.stock === '' || p.stock == null ? null : num(p.stock),
         minStock: Math.max(0, num(p.minStock)), quick: !!p.quick, askPrice: !!p.askPrice,
+        icon: String(p.icon || '').trim().slice(0, 24),
       };
       let code = String(p.code || '').trim();
       if (!code) code = 'KSC' + String(d().seq.product).padStart(6, '0');
@@ -1298,9 +1307,9 @@ module.exports = { createApi };
         .m-pill{display:inline-flex;align-items:center;gap:6px;padding:6px 12px;border-radius:99px;font-size:13px;font-weight:700;background:#13254e;border:1px solid #253d73;color:#d6e4ff;white-space:nowrap}
         .m-pill .dot{width:8px;height:8px;border-radius:50%;background:#22c55e;box-shadow:0 0 8px #22c55e}
         .m-pill.off .dot{background:#f59e0b;box-shadow:none}
-        .m-cam{position:relative;width:100%;flex:1 1 auto;min-height:260px;max-height:46dvh;background:#060c1f;border-radius:20px;overflow:hidden;border:2px solid #243b70;box-shadow:0 12px 30px rgba(0,0,0,.38);transition:border-color .18s,box-shadow .18s}
+        .m-cam{position:relative;width:100%;height:40dvh;min-height:255px;max-height:390px;flex:0 0 auto;background:#060c1f;border-radius:20px;overflow:hidden;border:2px solid #243b70;box-shadow:0 12px 30px rgba(0,0,0,.38);transition:border-color .18s,box-shadow .18s}
         .m-cam.flash{border-color:#22c55e;box-shadow:0 0 0 4px rgba(34,197,94,.32),0 12px 30px rgba(0,0,0,.4)}
-        .m-cam video{width:100%;height:100%;object-fit:cover;display:block;transition:transform .2s ease}
+        .m-cam video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block;transition:transform .2s ease}
         .m-guide{position:absolute;inset:14% 9%;border:2.5px solid rgba(253,124,26,.9);border-radius:16px;box-shadow:0 0 0 999px rgba(6,12,31,.34);pointer-events:none;transition:transform .18s}
         .m-guide.pulse{transform:scale(.96);border-color:#4ade80}
         .m-guide::after{content:'';position:absolute;left:6%;right:6%;top:50%;height:2px;background:linear-gradient(90deg,transparent,#fd7c1a,transparent);box-shadow:0 0 10px #fd7c1a}
@@ -1510,13 +1519,29 @@ module.exports = { createApi };
       } catch (e) {}
     });
 
+    let startingCam = false, wakeLock = null, lastVidTime = -1, stallTicks = 0;
+
+    async function requestWakeLock() {
+      try {
+        if ('wakeLock' in navigator && document.visibilityState === 'visible' && !wakeLock) {
+          wakeLock = await navigator.wakeLock.request('screen');
+          wakeLock.addEventListener('release', () => { wakeLock = null; });
+        }
+      } catch (e) {}
+    }
+    document.addEventListener('touchstart', requestWakeLock, { passive: true });
+    document.addEventListener('click', requestWakeLock, { passive: true });
+
     async function startCamera() {
+      if (startingCam) return;
+      startingCam = true;
       overlay.style.display = 'none';
       try {
         if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
           throw new Error('Usá el botón «Escanear sacando una foto» abajo');
         }
-        if (stream) stream.getTracks().forEach(t => t.stop());
+        if (stream) { try { stream.getTracks().forEach(t => t.stop()); } catch (e) {} stream = null; }
+        vid.srcObject = null;
         stream = await navigator.mediaDevices.getUserMedia({
           video: { facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1080 }, focusMode: 'continuous' },
           audio: false,
@@ -1525,6 +1550,9 @@ module.exports = { createApi };
         const track = stream.getVideoTracks()[0];
         activeTrack = track;
         hwZoomRange = null;
+        track.addEventListener('ended', () => {
+          if (document.visibilityState === 'visible') setTimeout(ensureCameraAlive, 250);
+        });
         try {
           const caps = track.getCapabilities && track.getCapabilities();
           if (caps && caps.focusMode && caps.focusMode.includes('continuous')) {
@@ -1543,12 +1571,34 @@ module.exports = { createApi };
             };
           }
         } catch (e) {}
+        if (zoomed) applyZoom(true);
         await vid.play();
+        lastVidTime = vid.currentTime;
+        stallTicks = 0;
+        requestWakeLock();
       } catch (err) {
         overlay.style.display = 'flex';
-        ovMsg.textContent = 'No se pudo abrir el video en vivo (' + (err.message || 'permiso denegado') + '). Podés tocar Reintentar o usar «Escanear sacando una foto» abajo.';
+        ovMsg.textContent = 'La cámara entró en reposo. Tocá abajo para reactivarla al instante.';
+      } finally {
+        startingCam = false;
       }
     }
+
+    function ensureCameraAlive() {
+      if (document.visibilityState !== 'visible' || startingCam) return;
+      requestWakeLock();
+      const deadTrack = !activeTrack || activeTrack.readyState !== 'live' || !stream || !stream.active;
+      if (deadTrack) { startCamera(); return; }
+      if (vid.paused || vid.ended) {
+        vid.play().catch(() => startCamera());
+      }
+    }
+
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible') setTimeout(ensureCameraAlive, 200);
+    });
+    window.addEventListener('pageshow', () => setTimeout(ensureCameraAlive, 200));
+    window.addEventListener('focus', () => setTimeout(ensureCameraAlive, 200));
 
     document.getElementById('mRetryCam').addEventListener('click', startCamera);
 
@@ -1562,6 +1612,23 @@ module.exports = { createApi };
 
     async function scanLoop() {
       try {
+        // Watchdog anti-pantalla negra: si la cámara se congeló tras bloquear/dejar quieto el celu, la revive sola
+        if (document.visibilityState === 'visible' && !startingCam && overlay.style.display === 'none') {
+          const dead = !activeTrack || activeTrack.readyState !== 'live' || vid.ended;
+          if (dead) {
+            startCamera();
+          } else if (vid.paused) {
+            vid.play().catch(() => startCamera());
+          } else if (vid.readyState >= 2) {
+            if (vid.currentTime === lastVidTime) {
+              if (++stallTicks >= 32) { stallTicks = 0; startCamera(); }
+            } else {
+              lastVidTime = vid.currentTime;
+              stallTicks = 0;
+            }
+          }
+        }
+
         if (vid.readyState >= 2 && !sending && Date.now() - lastAt >= 1300) {
           const p = pass++;
           const hit = await decodeSource(vid, work, p % 2 === 1);
@@ -1865,10 +1932,60 @@ const PROD_RULES = [
   [/cuidado|higiene|desodor|jabon|dent|shampoo|repelent|off\b|pañuel|toallit|preserv|ibuprof|curit/, 'care'],
 ];
 
+const ICON_CHOICES = [
+  ['', 'Auto'],
+  ['bread', 'Panadería'],
+  ['candy', 'Golosinas'],
+  ['choco', 'Chocolate'],
+  ['cookie', 'Galletitas'],
+  ['snack', 'Snacks'],
+  ['soda', 'Bebidas'],
+  ['water', 'Agua'],
+  ['juice', 'Jugo'],
+  ['beer', 'Cerveza/Vino'],
+  ['pantry', 'Almacén'],
+  ['dairy', 'Lácteos'],
+  ['produce', 'Verdulería'],
+  ['ice', 'Hielo/Helado'],
+  ['clean', 'Limpieza'],
+  ['care', 'Higiene'],
+  ['stationery', 'Librería'],
+  ['pet', 'Mascotas'],
+  ['topup', 'Carga/Serv.'],
+  ['bag', 'Bolsa'],
+  ['cigar', 'Cigarrillos'],
+  ['flame', 'Encendedor'],
+  ['battery', 'Pilas'],
+  ['tag', 'Oferta/Otro'],
+];
+
 function prodIcon(p) {
-  const t = norm((p.name || '') + ' ' + (p.category || ''));
+  if (p && p.icon && PROD_ICON[p.icon]) return PROD_ICON[p.icon];
+  const t = norm(((p && p.name) || '') + ' ' + ((p && p.category) || ''));
   const hit = PROD_RULES.find(r => r[0].test(t));
   return PROD_ICON[hit ? hit[1] : 'item'];
+}
+
+function renderIconPicker(selected = '') {
+  const cur = PROD_ICON[selected] ? selected : '';
+  return `<label class="f">Ícono visual <span style="font-weight:500;color:var(--muted)">(opcional — en Auto se elige solo)</span></label>
+    <input type="hidden" name="icon" value="${cur}">
+    <div class="ic-grid" role="radiogroup" aria-label="Elegir ícono">
+      ${ICON_CHOICES.map(([k, lbl]) => `<button type="button" class="ic-opt ${k === cur ? 'active' : ''}" data-ic-pick="${k}" title="${lbl}">
+        ${k ? `<span class="ic-svg">${PROD_ICON[k]}</span>` : `<span class="ic-auto">${UI_ICON.spark}</span>`}
+        <small>${lbl}</small>
+      </button>`).join('')}
+    </div>`;
+}
+
+function bindIconPicker(root) {
+  const inp = root.querySelector('[name=icon]');
+  const btns = [...root.querySelectorAll('[data-ic-pick]')];
+  btns.forEach(b => b.addEventListener('click', () => {
+    btns.forEach(x => x.classList.remove('active'));
+    b.classList.add('active');
+    if (inp) inp.value = b.dataset.icPick || '';
+  }));
 }
 </script>
 <script>'use strict';
@@ -2134,9 +2251,11 @@ $('#btnAddQuick').addEventListener('click', () => {
         <label class="f">Precio de venta ($) *</label>
         <input type="number" step="any" min="0" name="price" class="big-input" placeholder="0">
       </div>
+      ${renderIconPicker('')}
       <div class="row"><button type="button" class="btn" data-close>Cancelar</button><button class="btn primary">Agregar a Acceso Rápido</button></div>
-    </form>`);
-  const nameInp = $('[name=name]', m.el), modeSel = $('#qMode', m.el), pw = $('#qPriceWrap', m.el), priceInp = $('[name=price]', m.el);
+    </form>`, { wide: true });
+  bindIconPicker(m.el);
+  const nameInp = $('[name=name]', m.el), modeSel = $('#qMode', m.el), pw = $('#qPriceWrap', m.el), priceInp = $('[name=price]', m.el), iconInp = $('[name=icon]', m.el);
   nameInp.focus();
   modeSel.addEventListener('change', () => { pw.classList.toggle('hidden', modeSel.value === 'ask'); });
   $('#qf', m.el).addEventListener('submit', async ev => {
@@ -2145,7 +2264,7 @@ $('#btnAddQuick').addEventListener('click', () => {
     const price = ask ? 0 : pnum(priceInp.value);
     if (!ask && !(price > 0)) { toast('Ingresá un precio mayor a 0', 'warn'); priceInp.focus(); return; }
     try {
-      await call('products:save', { name: nameInp.value.trim(), category: 'Sueltos', cost: 0, price, stock: null, minStock: 0, quick: true, askPrice: ask });
+      await call('products:save', { name: nameInp.value.trim(), category: 'Sueltos', cost: 0, price, stock: null, minStock: 0, quick: true, askPrice: ask, icon: iconInp ? iconInp.value : '' });
       m.close(); await loadProducts(); toast('Acceso rápido agregado', 'ok');
     } catch (er) { toast(er.message, 'err', 4000); }
   });
@@ -2905,8 +3024,10 @@ function productForm(p = {}, onSaved) {
     <div><label class="f">Precio de venta *</label><input type="number" step="any" min="0" name="price" value="${p.price ?? ''}"></div>
     <div><label class="f">Stock actual (opcional, vacío = sin control)</label><input type="number" step="any" name="stock" value="${p.stock ?? ''}"></div>
     <div><label class="f">Avisar reposición con (opcional, 0 = sin alerta)</label><input type="number" step="any" min="0" name="minStock" value="${p.minStock ?? 0}"></div></div>
+    ${renderIconPicker(p.icon || '')}
     <label class="f"><input type="checkbox" name="quick" ${p.quick ? 'checked' : ''}> Mostrar también en Acceso Rápido de la caja</label>
-    <div class="row"><button type="button" class="btn" data-close>Cancelar</button><button class="btn primary">Guardar</button></div></form>`);
+    <div class="row"><button type="button" class="btn" data-close>Cancelar</button><button class="btn primary">Guardar</button></div></form>`, { wide: true });
+  bindIconPicker(m.el);
   const codeInp = $('[name=code]', m.el), nameInp = $('[name=name]', m.el);
   // Si viene con código pre-cargado enfocamos Nombre; si es nuevo, enfocamos Código para pasar pistola directo
   (p.code || p.id ? nameInp : codeInp).focus();

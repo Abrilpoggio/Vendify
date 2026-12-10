@@ -105,9 +105,9 @@
         .m-pill{display:inline-flex;align-items:center;gap:6px;padding:6px 12px;border-radius:99px;font-size:13px;font-weight:700;background:#13254e;border:1px solid #253d73;color:#d6e4ff;white-space:nowrap}
         .m-pill .dot{width:8px;height:8px;border-radius:50%;background:#22c55e;box-shadow:0 0 8px #22c55e}
         .m-pill.off .dot{background:#f59e0b;box-shadow:none}
-        .m-cam{position:relative;width:100%;flex:1 1 auto;min-height:260px;max-height:46dvh;background:#060c1f;border-radius:20px;overflow:hidden;border:2px solid #243b70;box-shadow:0 12px 30px rgba(0,0,0,.38);transition:border-color .18s,box-shadow .18s}
+        .m-cam{position:relative;width:100%;height:40dvh;min-height:255px;max-height:390px;flex:0 0 auto;background:#060c1f;border-radius:20px;overflow:hidden;border:2px solid #243b70;box-shadow:0 12px 30px rgba(0,0,0,.38);transition:border-color .18s,box-shadow .18s}
         .m-cam.flash{border-color:#22c55e;box-shadow:0 0 0 4px rgba(34,197,94,.32),0 12px 30px rgba(0,0,0,.4)}
-        .m-cam video{width:100%;height:100%;object-fit:cover;display:block;transition:transform .2s ease}
+        .m-cam video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block;transition:transform .2s ease}
         .m-guide{position:absolute;inset:14% 9%;border:2.5px solid rgba(253,124,26,.9);border-radius:16px;box-shadow:0 0 0 999px rgba(6,12,31,.34);pointer-events:none;transition:transform .18s}
         .m-guide.pulse{transform:scale(.96);border-color:#4ade80}
         .m-guide::after{content:'';position:absolute;left:6%;right:6%;top:50%;height:2px;background:linear-gradient(90deg,transparent,#fd7c1a,transparent);box-shadow:0 0 10px #fd7c1a}
@@ -317,13 +317,29 @@
       } catch (e) {}
     });
 
+    let startingCam = false, wakeLock = null, lastVidTime = -1, stallTicks = 0;
+
+    async function requestWakeLock() {
+      try {
+        if ('wakeLock' in navigator && document.visibilityState === 'visible' && !wakeLock) {
+          wakeLock = await navigator.wakeLock.request('screen');
+          wakeLock.addEventListener('release', () => { wakeLock = null; });
+        }
+      } catch (e) {}
+    }
+    document.addEventListener('touchstart', requestWakeLock, { passive: true });
+    document.addEventListener('click', requestWakeLock, { passive: true });
+
     async function startCamera() {
+      if (startingCam) return;
+      startingCam = true;
       overlay.style.display = 'none';
       try {
         if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
           throw new Error('Usá el botón «Escanear sacando una foto» abajo');
         }
-        if (stream) stream.getTracks().forEach(t => t.stop());
+        if (stream) { try { stream.getTracks().forEach(t => t.stop()); } catch (e) {} stream = null; }
+        vid.srcObject = null;
         stream = await navigator.mediaDevices.getUserMedia({
           video: { facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1080 }, focusMode: 'continuous' },
           audio: false,
@@ -332,6 +348,9 @@
         const track = stream.getVideoTracks()[0];
         activeTrack = track;
         hwZoomRange = null;
+        track.addEventListener('ended', () => {
+          if (document.visibilityState === 'visible') setTimeout(ensureCameraAlive, 250);
+        });
         try {
           const caps = track.getCapabilities && track.getCapabilities();
           if (caps && caps.focusMode && caps.focusMode.includes('continuous')) {
@@ -350,12 +369,34 @@
             };
           }
         } catch (e) {}
+        if (zoomed) applyZoom(true);
         await vid.play();
+        lastVidTime = vid.currentTime;
+        stallTicks = 0;
+        requestWakeLock();
       } catch (err) {
         overlay.style.display = 'flex';
-        ovMsg.textContent = 'No se pudo abrir el video en vivo (' + (err.message || 'permiso denegado') + '). Podés tocar Reintentar o usar «Escanear sacando una foto» abajo.';
+        ovMsg.textContent = 'La cámara entró en reposo. Tocá abajo para reactivarla al instante.';
+      } finally {
+        startingCam = false;
       }
     }
+
+    function ensureCameraAlive() {
+      if (document.visibilityState !== 'visible' || startingCam) return;
+      requestWakeLock();
+      const deadTrack = !activeTrack || activeTrack.readyState !== 'live' || !stream || !stream.active;
+      if (deadTrack) { startCamera(); return; }
+      if (vid.paused || vid.ended) {
+        vid.play().catch(() => startCamera());
+      }
+    }
+
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible') setTimeout(ensureCameraAlive, 200);
+    });
+    window.addEventListener('pageshow', () => setTimeout(ensureCameraAlive, 200));
+    window.addEventListener('focus', () => setTimeout(ensureCameraAlive, 200));
 
     document.getElementById('mRetryCam').addEventListener('click', startCamera);
 
@@ -369,6 +410,23 @@
 
     async function scanLoop() {
       try {
+        // Watchdog anti-pantalla negra: si la cámara se congeló tras bloquear/dejar quieto el celu, la revive sola
+        if (document.visibilityState === 'visible' && !startingCam && overlay.style.display === 'none') {
+          const dead = !activeTrack || activeTrack.readyState !== 'live' || vid.ended;
+          if (dead) {
+            startCamera();
+          } else if (vid.paused) {
+            vid.play().catch(() => startCamera());
+          } else if (vid.readyState >= 2) {
+            if (vid.currentTime === lastVidTime) {
+              if (++stallTicks >= 32) { stallTicks = 0; startCamera(); }
+            } else {
+              lastVidTime = vid.currentTime;
+              stallTicks = 0;
+            }
+          }
+        }
+
         if (vid.readyState >= 2 && !sending && Date.now() - lastAt >= 1300) {
           const p = pass++;
           const hit = await decodeSource(vid, work, p % 2 === 1);

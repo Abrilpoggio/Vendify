@@ -92,6 +92,7 @@ function createApi(store, license) {
         cost: Math.max(0, num(p.cost)), price: Math.max(0, num(p.price)),
         stock: p.stock === '' || p.stock == null ? null : num(p.stock),
         minStock: Math.max(0, num(p.minStock)), quick: !!p.quick, askPrice: !!p.askPrice,
+        icon: String(p.icon || '').trim().slice(0, 24),
       };
       let code = String(p.code || '').trim();
       if (!code) code = 'KSC' + String(d().seq.product).padStart(6, '0');
