@@ -549,24 +549,27 @@ function createApi(store, license) {
     'shift:summary'() {
       const s = shiftSales();
       const last = d().closures.length ? d().closures[d().closures.length - 1] : null;
-      const hasLast = !!(last && last.countedCash != null);
+      const hasLast = !!last;
+      const lastCash = last ? (last.countedCash != null ? last.countedCash : last.expectedCash) : 0;
       return {
         ...summarize(s),
         since: d().lastClosureAt,
-        defaultFloat: hasLast ? last.countedCash : d().settings.defaultFloat,
+        defaultFloat: hasLast ? lastCash : d().settings.defaultFloat,
         fromLastClosure: hasLast,
       };
     },
     'shift:close'({ openingFloat, counted, note }) {
       const s = shiftSales(); const sum = summarize(s);
-      const fund = num(openingFloat), cnt = num(counted);
-      if (fund < 0 || cnt < 0) throw new Error('Los montos no pueden ser negativos');
+      const fund = num(openingFloat);
+      const skipped = counted == null || String(counted).trim() === '';
+      const cnt = skipped ? null : num(counted);
+      if (fund < 0 || (cnt != null && cnt < 0)) throw new Error('Los montos no pueden ser negativos');
       const expected = money(fund + sum.cash);
-      const diff = money(cnt - expected);
+      const diff = skipped ? 0 : money(cnt - expected);
       const c = {
         id: d().seq.closure++, date: new Date().toISOString(), from: d().lastClosureAt, ...sum,
         openingFloat: fund, expectedCash: expected, countedCash: cnt, difference: diff,
-        status: diff === 0 ? 'perfect' : diff > 0 ? 'over' : 'short', note: String(note || '').slice(0, 200),
+        status: skipped ? 'unchecked' : diff === 0 ? 'perfect' : diff > 0 ? 'over' : 'short', note: String(note || '').slice(0, 200),
       };
       d().closures.push(c); d().lastClosureAt = c.date; store.save();
       return c;
@@ -2861,16 +2864,16 @@ $('#btnClose').addEventListener('click', async () => {
     <div class="bigline"><span>Tickets vendidos: <b>${sum.count}</b></span><span>Total recaudado: <b>${money(sum.total)}</b></span></div>
     <hr style="border-color:var(--line)"><h3>Arqueo de caja</h3>
     <div class="grid2"><div><label class="f">Fondo de caja inicial ($)${sum.fromLastClosure ? ' <span style="font-weight:500;color:var(--muted)">(del último cierre)</span>' : ''}</label><input id="cFund" type="number" step="any" min="0" value="${sum.defaultFloat}"></div>
-    <div><label class="f">Efectivo contado en el cajón ($)</label><input id="cCount" type="number" step="any" min="0" autocomplete="off"></div></div>
+    <div><label class="f">Efectivo contado en el cajón ($) <span style="font-weight:500;color:var(--muted)">(opcional)</span></label><input id="cCount" type="number" step="any" min="0" autocomplete="off"></div></div>
     <label class="f">Observaciones (opcional)</label><input id="cNote" type="text" maxlength="200">
     <div class="bigline" style="margin-top:12px"><span>Efectivo esperado (fondo + ventas)</span><b id="cExp"></b></div>
-    <div class="change" id="cRes"><span>RESULTADO</span><strong style="font-size:44px">Ingresá el efectivo contado</strong></div>
+    <div class="change" id="cRes"><span>RESULTADO</span><strong style="font-size:26px">Podés cerrar sin contar el efectivo</strong></div>
     <div class="row"><button class="btn" data-close>Cancelar</button><button class="btn ok" id="cOk" disabled>Confirmar cierre</button></div>`, { wide: true });
   const fund = $('#cFund', m.el), cnt = $('#cCount', m.el), res = $('#cRes', m.el), ok = $('#cOk', m.el);
   const upd = () => {
     const exp = pnum(fund.value) + sum.cash; $('#cExp', m.el).textContent = money(exp);
-    if (cnt.value.trim() === '') { ok.disabled = true; return; }
-    ok.disabled = false; const d = Math.round((pnum(cnt.value) - exp) * 100) / 100;
+    ok.disabled = false;
+    if (cnt.value.trim() === '') { res.classList.remove('short'); res.innerHTML = '<span>RESULTADO</span><strong style="font-size:26px">Podés cerrar sin contar el efectivo</strong>'; return; } const d = Math.round((pnum(cnt.value) - exp) * 100) / 100;
     res.classList.toggle('short', d < 0);
     res.innerHTML = d === 0 ? '<span>RESULTADO</span><strong style="font-size:44px">✔ Caja perfecta</strong>'
       : d > 0 ? `<span>SOBRAN</span><strong style="font-size:56px;color:var(--warn)">${money(d)}</strong>` : `<span>FALTAN</span><strong style="font-size:56px">${money(-d)}</strong>`;
@@ -2880,7 +2883,7 @@ $('#btnClose').addEventListener('click', async () => {
     ok.disabled = true;
     try {
       const c = await call('shift:close', { openingFloat: fund.value, counted: cnt.value, note: $('#cNote', m.el).value });
-      m.close(); toast(c.status === 'perfect' ? '✔ Caja cerrada: perfecta' : c.status === 'over' ? `Caja cerrada: sobran ${money(c.difference)}` : `Caja cerrada: faltan ${money(-c.difference)}`, c.status === 'perfect' ? 'ok' : 'warn', 5000);
+      m.close(); toast(c.status === 'unchecked' ? '✔ Caja cerrada (sin arqueo de efectivo)' : c.status === 'perfect' ? '✔ Caja cerrada: perfecta' : c.status === 'over' ? `Caja cerrada: sobran ${money(c.difference)}` : `Caja cerrada: faltan ${money(-c.difference)}`, c.status === 'perfect' || c.status === 'unchecked' ? 'ok' : 'warn', 5000);
     } catch (e) { toast(e.message, 'err'); ok.disabled = false; }
   });
 });
@@ -3103,10 +3106,10 @@ async function tabSales() {
 /* ---------- Cierres ---------- */
 async function tabClosures() {
   const all = (await call('closures:list')).slice().reverse();
-  const L = { perfect: '<span class="badge ok">PERFECTA</span>', over: '<span class="badge low">SOBRA</span>', short: '<span class="badge out">FALTA</span>' };
+  const L = { perfect: '<span class="badge ok">PERFECTA</span>', over: '<span class="badge low">SOBRA</span>', short: '<span class="badge out">FALTA</span>', unchecked: '<span class="badge">SIN ARQUEO</span>' };
   $('#adminBody').innerHTML = `<div class="toolbar"><button class="btn" id="cCsv">${UI_ICON.download} Exportar a Excel/CSV</button></div>
   <div class="tw"><table><tr><th>#</th><th>Fecha cierre</th><th class="r">Tickets</th><th class="r">Efectivo</th><th class="r">MP / QR</th><th class="r">Transf./Tarj.</th><th class="r">Total</th><th class="r">Fondo</th><th class="r">Contado</th><th class="r">Diferencia</th><th>Estado</th><th>Obs.</th></tr>
-  ${all.map(c => `<tr><td>${c.id}</td><td>${fdate(c.date)}</td><td class="r">${c.count}</td><td class="r">${money(c.cash)}</td><td class="r">${money(c.mp)}</td><td class="r">${money(c.card)}</td><td class="r"><b>${money(c.total)}</b></td><td class="r">${money(c.openingFloat)}</td><td class="r">${money(c.countedCash)}</td><td class="r ${c.difference < 0 ? 'neg' : c.difference > 0 ? 'pos' : ''}">${money(c.difference)}</td><td>${L[c.status]}</td><td>${esc(c.note)}</td></tr>`).join('') || '<tr><td colspan=12 class="empty">Todavía no hay cierres</td></tr>'}</table></div>`;
+  ${all.map(c => `<tr><td>${c.id}</td><td>${fdate(c.date)}</td><td class="r">${c.count}</td><td class="r">${money(c.cash)}</td><td class="r">${money(c.mp)}</td><td class="r">${money(c.card)}</td><td class="r"><b>${money(c.total)}</b></td><td class="r">${money(c.openingFloat)}</td><td class="r">${c.countedCash == null ? '—' : money(c.countedCash)}</td><td class="r ${c.difference < 0 ? 'neg' : c.difference > 0 ? 'pos' : ''}">${c.countedCash == null ? '—' : money(c.difference)}</td><td>${L[c.status]}</td><td>${esc(c.note)}</td></tr>`).join('') || '<tr><td colspan=12 class="empty">Todavía no hay cierres</td></tr>'}</table></div>`;
   $('#cCsv').addEventListener('click', () => exportCsv('cierres-de-caja.csv', [['#', 'Fecha', 'Tickets', 'Efectivo', 'Mercado Pago/QR', 'Transferencia/Tarjeta', 'Total', 'Fondo inicial', 'Efectivo esperado', 'Efectivo contado', 'Diferencia', 'Estado', 'Observaciones'],
     ...all.map(c => [c.id, fdate(c.date), c.count, c.cash, c.mp, c.card, c.total, c.openingFloat, c.expectedCash, c.countedCash, c.difference, c.status, c.note])]));
 }

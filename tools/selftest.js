@@ -34,6 +34,7 @@ const sum = call('shift:summary'); assert.strictEqual(sum.count, base.count + 2)
 const c = call('shift:close', { openingFloat: 1000, counted: 1000 + sum.cash, note: '' }); assert.strictEqual(c.status, 'perfect');
 assert.strictEqual(call('shift:summary').count, 0, 'caja lista para el próximo turno');
 assert.strictEqual(call('shift:close', { openingFloat: 100, counted: 5 }).status, 'short');
+assert.strictEqual(call('shift:close', { openingFloat: 100, counted: '' }).status, 'unchecked');
 const price = call('products:list').find(p => p.id === coca.id).price;
 call('products:bulkPrice', { category: 'Bebidas', percent: 10, roundTo: 10 });
 assert.strictEqual(call('products:list').find(p => p.id === coca.id).price, Math.round(price * 1.1 / 10) * 10);

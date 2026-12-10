@@ -859,16 +859,16 @@ $('#btnClose').addEventListener('click', async () => {
     <div class="bigline"><span>Tickets vendidos: <b>${sum.count}</b></span><span>Total recaudado: <b>${money(sum.total)}</b></span></div>
     <hr style="border-color:var(--line)"><h3>Arqueo de caja</h3>
     <div class="grid2"><div><label class="f">Fondo de caja inicial ($)${sum.fromLastClosure ? ' <span style="font-weight:500;color:var(--muted)">(del último cierre)</span>' : ''}</label><input id="cFund" type="number" step="any" min="0" value="${sum.defaultFloat}"></div>
-    <div><label class="f">Efectivo contado en el cajón ($)</label><input id="cCount" type="number" step="any" min="0" autocomplete="off"></div></div>
+    <div><label class="f">Efectivo contado en el cajón ($) <span style="font-weight:500;color:var(--muted)">(opcional)</span></label><input id="cCount" type="number" step="any" min="0" autocomplete="off"></div></div>
     <label class="f">Observaciones (opcional)</label><input id="cNote" type="text" maxlength="200">
     <div class="bigline" style="margin-top:12px"><span>Efectivo esperado (fondo + ventas)</span><b id="cExp"></b></div>
-    <div class="change" id="cRes"><span>RESULTADO</span><strong style="font-size:44px">Ingresá el efectivo contado</strong></div>
+    <div class="change" id="cRes"><span>RESULTADO</span><strong style="font-size:26px">Podés cerrar sin contar el efectivo</strong></div>
     <div class="row"><button class="btn" data-close>Cancelar</button><button class="btn ok" id="cOk" disabled>Confirmar cierre</button></div>`, { wide: true });
   const fund = $('#cFund', m.el), cnt = $('#cCount', m.el), res = $('#cRes', m.el), ok = $('#cOk', m.el);
   const upd = () => {
     const exp = pnum(fund.value) + sum.cash; $('#cExp', m.el).textContent = money(exp);
-    if (cnt.value.trim() === '') { ok.disabled = true; return; }
-    ok.disabled = false; const d = Math.round((pnum(cnt.value) - exp) * 100) / 100;
+    ok.disabled = false;
+    if (cnt.value.trim() === '') { res.classList.remove('short'); res.innerHTML = '<span>RESULTADO</span><strong style="font-size:26px">Podés cerrar sin contar el efectivo</strong>'; return; } const d = Math.round((pnum(cnt.value) - exp) * 100) / 100;
     res.classList.toggle('short', d < 0);
     res.innerHTML = d === 0 ? '<span>RESULTADO</span><strong style="font-size:44px">✔ Caja perfecta</strong>'
       : d > 0 ? `<span>SOBRAN</span><strong style="font-size:56px;color:var(--warn)">${money(d)}</strong>` : `<span>FALTAN</span><strong style="font-size:56px">${money(-d)}</strong>`;
@@ -878,7 +878,7 @@ $('#btnClose').addEventListener('click', async () => {
     ok.disabled = true;
     try {
       const c = await call('shift:close', { openingFloat: fund.value, counted: cnt.value, note: $('#cNote', m.el).value });
-      m.close(); toast(c.status === 'perfect' ? '✔ Caja cerrada: perfecta' : c.status === 'over' ? `Caja cerrada: sobran ${money(c.difference)}` : `Caja cerrada: faltan ${money(-c.difference)}`, c.status === 'perfect' ? 'ok' : 'warn', 5000);
+      m.close(); toast(c.status === 'unchecked' ? '✔ Caja cerrada (sin arqueo de efectivo)' : c.status === 'perfect' ? '✔ Caja cerrada: perfecta' : c.status === 'over' ? `Caja cerrada: sobran ${money(c.difference)}` : `Caja cerrada: faltan ${money(-c.difference)}`, c.status === 'perfect' || c.status === 'unchecked' ? 'ok' : 'warn', 5000);
     } catch (e) { toast(e.message, 'err'); ok.disabled = false; }
   });
 });

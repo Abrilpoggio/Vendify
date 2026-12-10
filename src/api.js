@@ -60,24 +60,27 @@ function createApi(store, license) {
     'shift:summary'() {
       const s = shiftSales();
       const last = d().closures.length ? d().closures[d().closures.length - 1] : null;
-      const hasLast = !!(last && last.countedCash != null);
+      const hasLast = !!last;
+      const lastCash = last ? (last.countedCash != null ? last.countedCash : last.expectedCash) : 0;
       return {
         ...summarize(s),
         since: d().lastClosureAt,
-        defaultFloat: hasLast ? last.countedCash : d().settings.defaultFloat,
+        defaultFloat: hasLast ? lastCash : d().settings.defaultFloat,
         fromLastClosure: hasLast,
       };
     },
     'shift:close'({ openingFloat, counted, note }) {
       const s = shiftSales(); const sum = summarize(s);
-      const fund = num(openingFloat), cnt = num(counted);
-      if (fund < 0 || cnt < 0) throw new Error('Los montos no pueden ser negativos');
+      const fund = num(openingFloat);
+      const skipped = counted == null || String(counted).trim() === '';
+      const cnt = skipped ? null : num(counted);
+      if (fund < 0 || (cnt != null && cnt < 0)) throw new Error('Los montos no pueden ser negativos');
       const expected = money(fund + sum.cash);
-      const diff = money(cnt - expected);
+      const diff = skipped ? 0 : money(cnt - expected);
       const c = {
         id: d().seq.closure++, date: new Date().toISOString(), from: d().lastClosureAt, ...sum,
         openingFloat: fund, expectedCash: expected, countedCash: cnt, difference: diff,
-        status: diff === 0 ? 'perfect' : diff > 0 ? 'over' : 'short', note: String(note || '').slice(0, 200),
+        status: skipped ? 'unchecked' : diff === 0 ? 'perfect' : diff > 0 ? 'over' : 'short', note: String(note || '').slice(0, 200),
       };
       d().closures.push(c); d().lastClosureAt = c.date; store.save();
       return c;
