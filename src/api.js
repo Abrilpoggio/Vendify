@@ -135,13 +135,29 @@ function createApi(store, license) {
     'settings:get'() { need(); const { shopName, defaultFloat } = d().settings; return { shopName, defaultFloat }; },
     'settings:save'({ shopName, defaultFloat }) {
       const s = d().settings;
-      if (shopName != null) s.shopName = String(shopName).trim().slice(0, 40) || 'Mi Kiosco';
+      if (shopName != null) s.shopName = String(shopName).trim().slice(0, 40) || 'Mi Comercio';
       if (defaultFloat != null) s.defaultFloat = Math.max(0, num(defaultFloat));
       store.save(); return { ok: true };
     },
     'data:clearDemo'() { // borra ventas/cierres de prueba, conserva productos
       need(); d().sales = d().sales.filter(s => !s.demo); d().closures = d().closures.filter(c => !c.demo);
       store.save(); return { ok: true };
+    },
+    'data:clearHistory'() { // borra todo el historial de ventas, tickets y cierres, conserva productos y stock
+      need();
+      d().sales = [];
+      d().closures = [];
+      d().lastClosureAt = null;
+      d().seq.sale = 1;
+      d().seq.closure = 1;
+      store.save();
+      return { ok: true };
+    },
+    'data:clearProducts'() { // vacía todos los productos y stock del catálogo (conserva los accesos rápidos)
+      need();
+      d().products = d().products.filter(p => p.quick);
+      store.save();
+      return { ok: true };
     },
   };
 

@@ -624,13 +624,29 @@ function createApi(store, license) {
     'settings:get'() { need(); const { shopName, defaultFloat } = d().settings; return { shopName, defaultFloat }; },
     'settings:save'({ shopName, defaultFloat }) {
       const s = d().settings;
-      if (shopName != null) s.shopName = String(shopName).trim().slice(0, 40) || 'Mi Kiosco';
+      if (shopName != null) s.shopName = String(shopName).trim().slice(0, 40) || 'Mi Comercio';
       if (defaultFloat != null) s.defaultFloat = Math.max(0, num(defaultFloat));
       store.save(); return { ok: true };
     },
     'data:clearDemo'() { // borra ventas/cierres de prueba, conserva productos
       need(); d().sales = d().sales.filter(s => !s.demo); d().closures = d().closures.filter(c => !c.demo);
       store.save(); return { ok: true };
+    },
+    'data:clearHistory'() { // borra todo el historial de ventas, tickets y cierres, conserva productos y stock
+      need();
+      d().sales = [];
+      d().closures = [];
+      d().lastClosureAt = null;
+      d().seq.sale = 1;
+      d().seq.closure = 1;
+      store.save();
+      return { ok: true };
+    },
+    'data:clearProducts'() { // vacía todos los productos y stock del catálogo (conserva los accesos rápidos)
+      need();
+      d().products = d().products.filter(p => p.quick);
+      store.save();
+      return { ok: true };
     },
   };
 
@@ -3104,12 +3120,17 @@ async function tabClosures() {
 async function tabSettings() {
   const s = await call('settings:get'); const lic = await call('license:status');
   $('#adminBody').innerHTML = `<div class="panels"><div class="panel"><h3>Negocio</h3><form id="sf">
-    <label class="f">Nombre del kiosco</label><input type="text" name="shopName" value="${esc(s.shopName)}" style="width:100%">
+    <label class="f">Nombre del comercio</label><input type="text" name="shopName" value="${esc(s.shopName)}" style="width:100%">
     <label class="f">Fondo de caja sugerido ($)</label><input type="number" step="any" min="0" name="defaultFloat" value="${s.defaultFloat}" style="width:100%">
     <div class="row"><button class="btn primary">Guardar cambios</button></div></form></div>
-  <div class="panel"><h3>Datos y licencia</h3><p>ID de máquina: <b>${esc(lic.machineId)}</b> — ✔ Activado</p>
-    <p style="color:var(--muted)">Los datos de prueba (ventas de ejemplo) sirven para probar las estadísticas. Cuando empieces a usar el sistema de verdad, borralos. Los productos se conservan.</p>
-    <button class="btn danger" id="clrDemo">${UI_ICON.trash} Borrar ventas y cierres de prueba</button></div>
+  <div class="panel"><h3>Limpieza de datos y licencia</h3>
+    <p>ID de máquina: <b>${esc(lic.machineId)}</b> — ✔ Licencia activa</p>
+    <p style="color:var(--muted);font-size:14.2px">Antes de borrar te pediremos <b>doble confirmación</b> para evitar errores. Si querés guardar un respaldo previo, exportá primero tus tablas a Excel desde Productos, Ventas o Cierres.</p>
+    <div style="display:flex;flex-wrap:wrap;gap:10px;margin-top:10px">
+      <button class="btn danger" id="clrHistory">${UI_ICON.trash} Borrar historial de ventas y cierres</button>
+      <button class="btn danger" id="clrProducts">${UI_ICON.trash} Borrar todos los productos y stock</button>
+    </div>
+  </div>
   <div class="panel"><h3>Soporte y ayuda</h3>
     <p style="color:var(--muted)">¿Tenés alguna duda sobre cómo usar Vendify o necesitás activar otra computadora?</p>
     <a class="btn accent" href="https://wa.me/5493447543598?text=Hola!%20Tengo%20una%20consulta%20sobre%20Vendify." target="_blank" rel="noopener">${UI_ICON.chat} Escribir a soporte por WhatsApp</a></div></div>`;
@@ -3117,7 +3138,23 @@ async function tabSettings() {
     e.preventDefault(); const o = Object.fromEntries(new FormData(e.target));
     try { await call('settings:save', o); $('#shopName').textContent = o.shopName; toast('Configuración guardada', 'ok'); } catch (er) { toast(er.message, 'err', 4000); }
   });
-  $('#clrDemo').addEventListener('click', async () => { if (await confirmModal('Borrar datos de prueba', 'Se eliminarán las ventas de ejemplo. Los productos NO se borran.', 'Borrar')) { await call('data:clearDemo'); toast('Datos de prueba eliminados', 'ok'); } });
+  $('#clrHistory').addEventListener('click', async () => {
+    const ok1 = await confirmModal('Borrar historial (1/2)', '¿Querés eliminar TODAS las ventas, estadísticas y cierres de caja registrados? Tus productos y precios NO se borrarán.', 'Sí, continuar');
+    if (!ok1) return;
+    const ok2 = await confirmModal('Confirmación definitiva (2/2)', 'Esta acción dejará las ventas y cierres en cero de forma permanente y no se puede deshacer. ¿Confirmás borrar todo el historial?', 'Sí, borrar historial');
+    if (!ok2) return;
+    await call('data:clearHistory');
+    toast('✔ Historial de ventas y cierres eliminado', 'ok');
+  });
+  $('#clrProducts').addEventListener('click', async () => {
+    const ok1 = await confirmModal('Vaciar productos y stock (1/2)', '¿Querés eliminar TODOS los productos y el stock cargados en tu catálogo? (Los botones de Acceso Rápido y tus ventas pasadas se conservan).', 'Sí, continuar');
+    if (!ok1) return;
+    const ok2 = await confirmModal('Confirmación definitiva (2/2)', 'Esta acción vaciará todo tu catálogo de productos y stock y no se puede deshacer. ¿Confirmás vaciar todos los productos?', 'Sí, vaciar productos');
+    if (!ok2) return;
+    await call('data:clearProducts');
+    await loadProducts();
+    toast('✔ Catálogo de productos y stock vaciado', 'ok');
+  });
 }
 </script>
 </body>
