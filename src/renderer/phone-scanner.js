@@ -225,7 +225,7 @@
       const now = Date.now();
       // Nunca volver a leer el mismo código mientras siga frente a la cámara (salvo tocando +1 unidad)
       if (!force && clean === lockedCode) return;
-      if (!force && now - lastAt < 750) return;
+      if (!force && now - lastAt < 1400) return;
       lastCode = clean; lastAt = now; lockedCode = clean; missFrames = 0;
       sending = true;
 
@@ -359,24 +359,44 @@
 
     document.getElementById('mRetryCam').addEventListener('click', startCamera);
 
+    let streak = 0;
+    function isLikelyBlurGhost(code, prev, elapsed) {
+      if (!prev || code === prev || elapsed > 4500 || code.length !== prev.length || code.length < 8) return false;
+      let eq = 0;
+      for (let i = 0; i < code.length; i++) if (code[i] === prev[i]) eq++;
+      return (eq / code.length) >= 0.5;
+    }
+
     async function scanLoop() {
       try {
-        if (vid.readyState >= 2 && !sending) {
+        if (vid.readyState >= 2 && !sending && Date.now() - lastAt >= 1300) {
           const p = pass++;
           const hit = await decodeSource(vid, work, p % 2 === 1);
           if (hit && hit.code) {
             missFrames = 0;
             const t = Date.now();
-            const ok = hit.reliable || (hit.code === pendingCode && t - pendingAt < 1800);
+            if (hit.code === pendingCode && t - pendingAt < 1400) streak++;
+            else streak = 1;
             pendingCode = hit.code; pendingAt = t;
-            if (ok) { pendingCode = ''; await sendBarcode(hit.code); }
-          } else if (lockedCode) {
-            missFrames++;
-            if (missFrames >= 10) { lockedCode = ''; missFrames = 0; }
+
+            const is1dNumeric = /^\d{8,14}$/.test(hit.code);
+            const ghost = isLikelyBlurGhost(hit.code, lastCode, t - lastAt);
+            const needed = ghost ? 6 : (!is1dNumeric && hit.reliable ? 1 : (hit.reliable ? 2 : 3));
+
+            if (streak >= needed) {
+              pendingCode = ''; streak = 0;
+              await sendBarcode(hit.code);
+            }
+          } else {
+            if (Date.now() - pendingAt > 450) streak = 0;
+            if (lockedCode) {
+              missFrames++;
+              if (missFrames >= 10) { lockedCode = ''; missFrames = 0; }
+            }
           }
         }
       } catch (e) {}
-      setTimeout(scanLoop, 100);
+      setTimeout(scanLoop, 95);
     }
 
     document.getElementById('mForm').addEventListener('submit', e => {

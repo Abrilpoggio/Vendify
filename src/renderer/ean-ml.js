@@ -9,7 +9,8 @@
   function buildTemplates(codes, sigma) {
     return codes.map(bits => {
       const pts = new Float32Array(14);
-      let sum = 0;
+      let sum = 0, ones = 0;
+      for (let m = 0; m < 7; m++) if (bits.charCodeAt(m) === 49) ones++;
       for (let k = 0; k < 14; k++) {
         const pos = 0.35 + k * (6.3 / 13);
         let acc = 0, wsum = 0;
@@ -28,6 +29,7 @@
       for (let k = 0; k < 14; k++) { pts[k] -= mean; sq += pts[k] * pts[k]; }
       const norm = Math.sqrt(sq) || 1;
       for (let k = 0; k < 14; k++) pts[k] /= norm;
+      pts.inkFrac = ones / 7;
       return pts;
     });
   }
@@ -62,7 +64,7 @@
     return out;
   }
 
-  function matchSlot(sig, x0, w, bend4, invTot, mStart, tpls, obsBuf) {
+  function matchSlot(sig, x0, w, bend4, invTot, mStart, tpls, obsBuf, lvlW, invSpan) {
     let sum = 0;
     for (let k = 0; k < 14; k++) {
       const u = (mStart + 0.35 + k * (6.3 / 13)) * invTot;
@@ -76,11 +78,14 @@
     if (norm < 10) return { d: -1, c: -1 };
     const invN = 1 / norm;
     for (let k = 0; k < 14; k++) obsBuf[k] *= invN;
+    const hasCal = invSpan > 0;
+    const obsFrac = hasCal ? Math.max(0, Math.min(1, (mean - lvlW) * invSpan)) : 0.5;
     let bestD = 0, bestC = -2;
     for (let d = 0; d < 10; d++) {
       const tv = tpls[d];
       let c = 0;
       for (let k = 0; k < 14; k++) c += obsBuf[k] * tv[k];
+      if (hasCal) c -= 0.28 * Math.abs(obsFrac - tv.inkFrac);
       if (c > bestC) { bestC = c; bestD = d; }
     }
     return { d: bestD, c: bestC };
@@ -149,23 +154,27 @@
           for (let bi = 0; bi < 7; bi++) {
             const bend4 = BENDS[bi] * 4;
             if (w >= 88 && w <= 285) {
-              const g1 = sample(sig, mapMod(0.5, inv67, x0, w, bend4)) - sample(sig, mapMod(1.5, inv67, x0, w, bend4)) + sample(sig, mapMod(2.5, inv67, x0, w, bend4));
+              const bA = sample(sig, mapMod(0.5, inv67, x0, w, bend4)), wA = sample(sig, mapMod(1.5, inv67, x0, w, bend4)), bB = sample(sig, mapMod(2.5, inv67, x0, w, bend4));
+              const g1 = bA - wA + bB;
               if (g1 >= 6) {
-                const g3 = sample(sig, mapMod(64.5, inv67, x0, w, bend4)) - sample(sig, mapMod(65.5, inv67, x0, w, bend4)) + sample(sig, mapMod(66.5, inv67, x0, w, bend4));
+                const bC = sample(sig, mapMod(64.5, inv67, x0, w, bend4)), wC = sample(sig, mapMod(65.5, inv67, x0, w, bend4)), bD = sample(sig, mapMod(66.5, inv67, x0, w, bend4));
+                const g3 = bC - wC + bD;
                 if (g3 >= 6) {
                   const g2 = sample(sig, mapMod(32.5, inv67, x0, w, bend4)) - sample(sig, mapMod(33.5, inv67, x0, w, bend4)) + sample(sig, mapMod(34.5, inv67, x0, w, bend4));
                   if (g1 + g2 + g3 >= 35) {
+                    const lvlB = (bA + bB + bC + bD) * 0.25, lvlW = (wA + wC) * 0.5;
+                    const invSpan = (lvlB - lvlW) > 8 ? 1 / (lvlB - lvlW) : 0;
                     let sc = 0, minC = 1, ok = true;
                     for (let sl = 0; sl < 8; sl++) {
                       const ms = sl < 4 ? 3 + sl * 7 : 36 + (sl - 4) * 7;
-                      const r = matchSlot(sig, x0, w, bend4, inv67, ms, sl < 4 ? TPL_LO : TPL_R, obsBuf);
-                      if (r.c < 0.64) { ok = false; break; }
+                      const r = matchSlot(sig, x0, w, bend4, inv67, ms, sl < 4 ? TPL_LO : TPL_R, obsBuf, lvlW, invSpan);
+                      if (r.c < 0.63) { ok = false; break; }
                       digs8[sl] = r.d; sc += r.c; if (r.c < minC) minC = r.c;
                     }
-                    if (ok && minC >= 0.65) {
+                    if (ok && minC >= 0.64) {
                       const avg = sc / 8;
                       const chk = (10 - ((3 * (digs8[0] + digs8[2] + digs8[4] + digs8[6]) + digs8[1] + digs8[3] + digs8[5]) % 10)) % 10;
-                      if (chk === digs8[7] && avg >= 0.80 && (!bestHit || avg > bestHit.score)) {
+                      if (chk === digs8[7] && avg >= 0.785 && (!bestHit || avg > bestHit.score)) {
                         bestHit = { code: digs8.join(''), format: 'EAN-8', score: avg, minC };
                       }
                     }
@@ -174,40 +183,46 @@
               }
             }
             if (w >= 130 && w <= 390) {
-              const g1 = sample(sig, mapMod(0.5, inv95, x0, w, bend4)) - sample(sig, mapMod(1.5, inv95, x0, w, bend4)) + sample(sig, mapMod(2.5, inv95, x0, w, bend4));
+              const bA = sample(sig, mapMod(0.5, inv95, x0, w, bend4)), wA = sample(sig, mapMod(1.5, inv95, x0, w, bend4)), bB = sample(sig, mapMod(2.5, inv95, x0, w, bend4));
+              const g1 = bA - wA + bB;
               if (g1 >= 6) {
-                const g3 = sample(sig, mapMod(92.5, inv95, x0, w, bend4)) - sample(sig, mapMod(93.5, inv95, x0, w, bend4)) + sample(sig, mapMod(94.5, inv95, x0, w, bend4));
+                const bC = sample(sig, mapMod(92.5, inv95, x0, w, bend4)), wC = sample(sig, mapMod(93.5, inv95, x0, w, bend4)), bD = sample(sig, mapMod(94.5, inv95, x0, w, bend4));
+                const g3 = bC - wC + bD;
                 if (g3 >= 6) {
                   const g2 = sample(sig, mapMod(46.5, inv95, x0, w, bend4)) - sample(sig, mapMod(47.5, inv95, x0, w, bend4)) + sample(sig, mapMod(48.5, inv95, x0, w, bend4));
                   if (g1 + g2 + g3 >= 35) {
-                    let sc = 0, minC = 1, ok = true;
+                    const lvlB = (bA + bB + bC + bD) * 0.25, lvlW = (wA + wC) * 0.5;
+                    const invSpan = (lvlB - lvlW) > 8 ? 1 / (lvlB - lvlW) : 0;
+                    let sc = 0, minC = 1, parMarginSum = 0, ok = true;
                     for (let sl = 0; sl < 6; sl++) {
                       const ms = 3 + sl * 7;
-                      const ro = matchSlot(sig, x0, w, bend4, inv95, ms, TPL_LO, obsBuf);
-                      const re = matchSlot(sig, x0, w, bend4, inv95, ms, TPL_LE, obsBuf);
+                      const ro = matchSlot(sig, x0, w, bend4, inv95, ms, TPL_LO, obsBuf, lvlW, invSpan);
+                      const re = matchSlot(sig, x0, w, bend4, inv95, ms, TPL_LE, obsBuf, lvlW, invSpan);
                       const pick = ro.c >= re.c ? ro : re;
-                      if (pick.c < 0.62) { ok = false; break; }
+                      if (pick.c < 0.66) { ok = false; break; }
+                      parMarginSum += Math.abs(ro.c - re.c);
                       digs13[sl + 1] = pick.d; par[sl] = ro.c >= re.c ? 'O' : 'E'; sc += pick.c;
                       if (pick.c < minC) minC = pick.c;
                     }
+                    if (ok && parMarginSum < 0.24) ok = false;
                     if (ok) {
                       const first = PARITY13.indexOf(par.join(''));
                       if (first < 0) ok = false; else digs13[0] = first;
                     }
                     if (ok) {
                       for (let sl = 0; sl < 6; sl++) {
-                        const r = matchSlot(sig, x0, w, bend4, inv95, 50 + sl * 7, TPL_R, obsBuf);
-                        if (r.c < 0.62) { ok = false; break; }
+                        const r = matchSlot(sig, x0, w, bend4, inv95, 50 + sl * 7, TPL_R, obsBuf, lvlW, invSpan);
+                        if (r.c < 0.66) { ok = false; break; }
                         digs13[sl + 7] = r.d; sc += r.c;
                         if (r.c < minC) minC = r.c;
                       }
                     }
-                    if (ok) {
+                    if (ok && minC >= 0.67) {
                       const avg = sc / 12;
                       let sOdd = 0, sEven = 0;
                       for (let i = 0; i < 12; i++) { if (i % 2 === 0) sOdd += digs13[i]; else sEven += digs13[i]; }
                       const chk = (10 - ((sOdd + 3 * sEven) % 10)) % 10;
-                      if (chk === digs13[12] && avg >= 0.79 && (!bestHit || avg > bestHit.score)) {
+                      if (chk === digs13[12] && avg >= 0.81 && (!bestHit || avg > bestHit.score)) {
                         bestHit = { code: digs13.join(''), format: 'EAN-13', score: avg, minC };
                       }
                     }
@@ -312,6 +327,8 @@
 
     let best = null;
     for (const e of tally.values()) {
+      const minBands = e.format === 'EAN-13' ? 3 : 2;
+      if (e.count < minBands) continue;
       if (!best || e.rank > best.rank) best = e;
     }
     return best ? { code: best.code, format: best.format, score: best.rank, minC: best.minC } : null;

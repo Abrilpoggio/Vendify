@@ -521,6 +521,14 @@ function openCamScanner({ single = false, title = 'Escanear con cámara', onCode
       : 'Apuntá al código a 15–20 cm con luz de frente. Podés pasar varios productos seguidos.';
   }
 
+  let streak = 0;
+  function isLikelyBlurGhost(code, prev, elapsed) {
+    if (!prev || code === prev || elapsed > 4500 || code.length !== prev.length || code.length < 8) return false;
+    let eq = 0;
+    for (let i = 0; i < code.length; i++) if (code[i] === prev[i]) eq++;
+    return (eq / code.length) >= 0.5;
+  }
+
   async function loop() {
     if (!alive) return;
     try {
@@ -533,17 +541,26 @@ function openCamScanner({ single = false, title = 'Escanear con cámara', onCode
         if (hit && hit.code && alive) {
           missFrames = 0;
           const t = Date.now();
-          const confirmed = hit.reliable || (hit.code === pendingCode && t - pendingAt < 1800);
+          if (hit.code === pendingCode && t - pendingAt < 1400) streak++;
+          else streak = 1;
           pendingCode = hit.code; pendingAt = t;
-          // Nunca duplica el mismo código mientras siga frente a la cámara
-          if (confirmed && hit.code !== lockedCode && t - lastAt > 800) {
-            last = hit.code; lastAt = t; lockedCode = hit.code; pendingCode = '';
+
+          const is1dNumeric = /^\d{8,14}$/.test(hit.code);
+          const ghost = isLikelyBlurGhost(hit.code, last, t - lastAt);
+          const needed = ghost ? 6 : (!is1dNumeric && hit.reliable ? 1 : (hit.reliable ? 2 : 3));
+
+          // Nunca duplica el mismo código ni acepta 1 solo cuadro borroso/con reflejo
+          if (streak >= needed && hit.code !== lockedCode && t - lastAt > 1100) {
+            last = hit.code; lastAt = t; lockedCode = hit.code; pendingCode = ''; streak = 0;
             if (single) { beep(1040, .09); m.close(); onCode && onCode(hit.code); return; }
             if (onCode && onCode(hit.code, m)) showCamFeedback(hit.code);
           }
-        } else if (lockedCode) {
-          missFrames++;
-          if (missFrames >= 8) { lockedCode = ''; missFrames = 0; }
+        } else {
+          if (Date.now() - pendingAt > 450) streak = 0;
+          if (lockedCode) {
+            missFrames++;
+            if (missFrames >= 8) { lockedCode = ''; missFrames = 0; }
+          }
         }
       }
     } catch (e) {}
