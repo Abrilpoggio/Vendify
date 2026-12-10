@@ -16,13 +16,39 @@ function toast(msg, kind = '', ms = 2200) {
   $('#toasts').appendChild(t); setTimeout(() => t.remove(), ms);
 }
 let beepCtx;
+function ensureAudio() {
+  try {
+    beepCtx = beepCtx || new (window.AudioContext || window.webkitAudioContext)();
+    if (beepCtx.state === 'suspended') beepCtx.resume();
+  } catch (e) {}
+  return beepCtx;
+}
+document.addEventListener('pointerdown', ensureAudio, { passive: true });
+document.addEventListener('keydown', ensureAudio, { passive: true });
+
 function beep(freq = 880, dur = 0.08) {
   try {
-    beepCtx = beepCtx || new AudioContext();
-    const o = beepCtx.createOscillator(), g = beepCtx.createGain();
-    o.frequency.value = freq; g.gain.value = 0.08; o.connect(g); g.connect(beepCtx.destination);
-    o.start(); o.stop(beepCtx.currentTime + dur);
+    const ctx = ensureAudio(); if (!ctx) return;
+    const o = ctx.createOscillator(), g = ctx.createGain();
+    o.frequency.value = freq; g.gain.value = 0.12; o.connect(g); g.connect(ctx.destination);
+    o.start(); o.stop(ctx.currentTime + dur);
   } catch (e) { /* sin audio */ }
+}
+
+function saleChime() {
+  try {
+    const ctx = ensureAudio(); if (!ctx) return;
+    const now = ctx.currentTime;
+    [[880, 0, 0.11], [1318.5, 0.09, 0.22]].forEach(([freq, delay, dur]) => {
+      const o = ctx.createOscillator(), g = ctx.createGain();
+      o.type = 'triangle';
+      o.frequency.setValueAtTime(freq, now + delay);
+      g.gain.setValueAtTime(0.22, now + delay);
+      g.gain.exponentialRampToValueAtTime(0.001, now + delay + dur);
+      o.connect(g); g.connect(ctx.destination);
+      o.start(now + delay); o.stop(now + delay + dur + 0.02);
+    });
+  } catch (e) {}
 }
 
 /** Modal genérico. Devuelve {el, close}. onClose se llama siempre al cerrar. */
@@ -134,15 +160,17 @@ $$('[data-ic]').forEach(el => { el.outerHTML = UI_ICON[el.dataset.ic] || ''; });
 applyTheme(THEMES.includes(localStorage.getItem('theme5')) ? localStorage.getItem('theme5') : 'theme-vendify');
 $('#btnTheme').addEventListener('click', () => applyTheme(document.body.classList.contains('theme-dark') ? 'theme-vendify' : 'theme-dark'));
 function confetti() {
-  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-  const c = document.createElement('canvas'); c.id = 'confetti'; c.width = innerWidth; c.height = innerHeight; document.body.appendChild(c);
-  const g = c.getContext('2d'); const cols = ['#13254e', '#fd7c1a', '#8db4f0', '#ffb066', '#3f6fd8'];
-  const ps = Array.from({ length: 110 }, () => ({ x: innerWidth * (0.3 + Math.random() * 0.4), y: innerHeight * 0.55, vx: (Math.random() - .5) * 16, vy: -8 - Math.random() * 13, s: 6 + Math.random() * 8, r: Math.random() * 6, vr: (Math.random() - .5) * .4, c: cols[Math.floor(Math.random() * cols.length)] }));
+  const prev = document.getElementById('confetti'); if (prev) prev.remove();
+  const c = document.createElement('canvas'); c.id = 'confetti'; c.width = innerWidth; c.height = innerHeight;
+  c.style.zIndex = '9999';
+  document.body.appendChild(c);
+  const g = c.getContext('2d'); const cols = ['#fd7c1a', '#8db4f0', '#35d495', '#ffd166', '#3f6fd8', '#ff6b6b'];
+  const ps = Array.from({ length: 120 }, () => ({ x: innerWidth * (0.25 + Math.random() * 0.5), y: innerHeight * 0.58, vx: (Math.random() - .5) * 17, vy: -9 - Math.random() * 14, s: 7 + Math.random() * 8, r: Math.random() * 6, vr: (Math.random() - .5) * .42, c: cols[Math.floor(Math.random() * cols.length)] }));
   let f = 0;
   (function tick() {
     g.clearRect(0, 0, c.width, c.height);
     ps.forEach(p => { p.vy += .45; p.x += p.vx; p.y += p.vy; p.r += p.vr; g.save(); g.translate(p.x, p.y); g.rotate(p.r); g.fillStyle = p.c; g.fillRect(-p.s / 2, -p.s / 4, p.s, p.s / 2); g.restore(); });
-    if (++f < 110) requestAnimationFrame(tick); else c.remove();
+    if (++f < 115) requestAnimationFrame(tick); else c.remove();
   })();
 }
 
@@ -345,7 +373,7 @@ async function finishSale(method, paid, m) {
   if (paying) return; paying = true;
   try {
     const sale = await call('sale:create', { items: S.cart.map(l => ({ pid: l.pid, name: l.name, price: l.price, qty: l.qty })), method, paid: paid == null ? '' : paid });
-    m.close(); S.cart = []; renderCart(); beep(1200, .12); confetti();
+    m.close(); S.cart = []; renderCart(); saleChime(); confetti();
     toast(`✔ Venta #${sale.id} · ${money(sale.total)}${method === 'cash' && sale.change ? ' · Vuelto ' + money(sale.change) : ''}`, 'ok', 3500);
     await loadProducts(); renderResults(); $('#search').value = ''; $('#search').focus();
   } catch (e) { toast(e.message, 'err', 4000); } finally { paying = false; }
@@ -623,9 +651,9 @@ if (window.native && window.native.onPhoneScan) {
 let relayEs = null, relayTopic = '', relayScans = 0, relayDevice = '';
 
 function makeRelayTopic() {
-  const b = new Uint8Array(12);
+  const b = new Uint8Array(8);
   crypto.getRandomValues(b);
-  return 'vf_' + Array.from(b, x => x.toString(16).padStart(2, '0')).join('');
+  return 'vf_' + Array.from(b, x => x.toString(36)).join('').slice(0, 12);
 }
 
 function stopRelayPhone() {
@@ -656,13 +684,11 @@ function ensureRelayPhone() {
     };
     updatePhoneBadge({ running: true, connected: false, scanCount: relayScans });
   }
-  const shop = ($('#shopName') && $('#shopName').textContent.trim()) || 'Vendify';
   const baseUrl = /^https?:/i.test(location.protocol)
     ? new URL('?mobile=1', location.href).href
     : 'https://vendify.vendifyapp.workers.dev/demo?mobile=1';
   const u = new URL(baseUrl);
   u.searchParams.set('s', relayTopic);
-  if (shop && !/^https?:/i.test(location.protocol)) u.searchParams.set('shop', shop);
   return u.href;
 }
 

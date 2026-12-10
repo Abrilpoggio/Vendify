@@ -160,7 +160,7 @@ label.f{display:block;margin:10px 0 4px;color:var(--muted);font-size:13px;font-w
 .phone-grid{display:grid;grid-template-columns:250px 1fr;gap:20px;align-items:start}
 @media (max-width:720px){.phone-grid{grid-template-columns:1fr}}
 .qr-card{background:#fff;border:1.5px solid var(--line);border-radius:18px;padding:14px;text-align:center;box-shadow:var(--shadow)}
-.qr-card svg{width:100%;max-width:215px;height:auto;display:block;margin:0 auto;border-radius:8px}
+.qr-card svg{width:100%;max-width:246px;height:auto;display:block;margin:0 auto;border-radius:8px;shape-rendering:crispEdges}
 .qr-url{margin-top:8px;font-size:11.5px;color:#13254e;background:#f3f6ff;padding:6px 8px;border-radius:8px;word-break:break-all;font-weight:700;user-select:all}
 .phone-pill{display:inline-flex;align-items:center;gap:8px;padding:6px 13px;border-radius:99px;font-size:13.5px;font-weight:700;background:var(--panel2);border:1px solid var(--line)}
 .phone-pill.live{border-color:var(--ok);background:rgba(18,160,102,.12);color:var(--ok)}
@@ -1239,6 +1239,16 @@ module.exports = { createApi };
         const valid = syms.find(s => s.decode());
         if (valid) return { code: valid.decode(), reliable: true };
       }
+      // Recorte central en resolución nativa 1080p: permite leer a 22–30 cm donde el lente del celular enfoca al instante sin verse borroso
+      if (sw >= 1100) {
+        const rx = Math.round(sw * 0.16), ry = Math.round(sh * 0.2), rw = Math.round(sw * 0.68), rh = Math.round(sh * 0.6);
+        const tw = Math.min(960, rw), th = Math.round(rh * (tw / rw));
+        work.width = tw; work.height = th;
+        g.save(); g.filter = 'contrast(2.2) grayscale(1)'; g.drawImage(source, rx, ry, rw, rh, 0, 0, tw, th); g.restore();
+        const syms2 = await window.zbarWasm.scanImageData(g.getImageData(0, 0, tw, th), sc);
+        const valid2 = syms2.find(s => s.decode());
+        if (valid2) return { code: valid2.decode(), reliable: true };
+      }
     }
 
     if (useMl && window.decodeCurvedOrBlurryEan) {
@@ -1273,12 +1283,16 @@ module.exports = { createApi };
         .m-pill.off .dot{background:#f59e0b;box-shadow:none}
         .m-cam{position:relative;width:100%;flex:1 1 auto;min-height:260px;max-height:46dvh;background:#060c1f;border-radius:20px;overflow:hidden;border:2px solid #243b70;box-shadow:0 12px 30px rgba(0,0,0,.38);transition:border-color .18s,box-shadow .18s}
         .m-cam.flash{border-color:#22c55e;box-shadow:0 0 0 4px rgba(34,197,94,.32),0 12px 30px rgba(0,0,0,.4)}
-        .m-cam video{width:100%;height:100%;object-fit:cover;display:block}
-        .m-guide{position:absolute;inset:14% 9%;border:2.5px solid rgba(253,124,26,.9);border-radius:16px;box-shadow:0 0 0 999px rgba(6,12,31,.34);pointer-events:none}
+        .m-cam video{width:100%;height:100%;object-fit:cover;display:block;transition:transform .2s ease}
+        .m-guide{position:absolute;inset:14% 9%;border:2.5px solid rgba(253,124,26,.9);border-radius:16px;box-shadow:0 0 0 999px rgba(6,12,31,.34);pointer-events:none;transition:transform .18s}
+        .m-guide.pulse{transform:scale(.96);border-color:#4ade80}
         .m-guide::after{content:'';position:absolute;left:6%;right:6%;top:50%;height:2px;background:linear-gradient(90deg,transparent,#fd7c1a,transparent);box-shadow:0 0 10px #fd7c1a}
-        .m-torch{position:absolute;top:10px;right:10px;background:rgba(11,20,49,.82);color:#fff;border:1px solid rgba(141,180,240,.35);border-radius:99px;padding:8px 14px;font:700 13.5px inherit;cursor:pointer;backdrop-filter:blur(6px)}
-        .m-torch.on{background:#fd7c1a;border-color:#fd7c1a;color:#fff}
-        .m-start{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:20px;text-align:center;background:rgba(8,15,38,.88)}
+        .m-torch,.m-zoom{position:absolute;top:10px;background:rgba(11,20,49,.82);color:#fff;border:1px solid rgba(141,180,240,.35);border-radius:99px;padding:8px 13px;font:700 13px inherit;cursor:pointer;backdrop-filter:blur(6px);z-index:3}
+        .m-torch{right:10px}
+        .m-zoom{left:10px}
+        .m-torch.on,.m-zoom.on{background:#fd7c1a;border-color:#fd7c1a;color:#fff}
+        .m-focus-tip{position:absolute;bottom:8px;left:0;right:0;text-align:center;font-size:12px;font-weight:700;color:rgba(238,243,255,.88);text-shadow:0 1px 4px rgba(0,0,0,.85);pointer-events:none}
+        .m-start{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:20px;text-align:center;background:rgba(8,15,38,.88);z-index:4}
         .m-btn{border:0;border-radius:14px;padding:14px 18px;font:700 16px inherit;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:8px;color:#fff;background:#1a3166;border:1px solid #2c4a8c}
         .m-btn.pri{background:#fd7c1a;border-color:#fd7c1a;color:#fff;box-shadow:0 6px 18px rgba(253,124,26,.32)}
         .m-btn:active{transform:scale(.98)}
@@ -1311,8 +1325,10 @@ module.exports = { createApi };
 
         <div class="m-cam" id="mCamBox">
           <video id="mVid" autoplay muted playsinline></video>
-          <div class="m-guide"></div>
+          <div class="m-guide" id="mGuide"></div>
+          <button type="button" class="m-zoom" id="mZoom">🔍 1.8× Nitidez</button>
           <button type="button" class="m-torch" id="mTorch" style="display:none"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px;margin-right:4px"><path d="M13 2.5 5.5 13h5.8L10.5 21.5 18.5 11h-5.8z"/></svg>Luz</button>
+          <div class="m-focus-tip">Alejá 20–25 cm para foco instantáneo · Tocá para enfocar</div>
           <div class="m-start" id="mOverlay" style="display:none">
             <div style="font-weight:700;font-size:15px" id="mOvMsg">Tocá para activar la cámara trasera</div>
             <button type="button" class="m-btn pri" id="mRetryCam">Activar cámara</button>
@@ -1448,6 +1464,35 @@ module.exports = { createApi };
       }
     }
 
+    const zoomBtn = document.getElementById('mZoom');
+    const guideEl = document.getElementById('mGuide');
+    let zoomed = false, activeTrack = null, hwZoomRange = null;
+
+    async function applyZoom(on) {
+      zoomed = on;
+      zoomBtn.classList.toggle('on', zoomed);
+      zoomBtn.textContent = zoomed ? '🔍 1.8× Activo' : '🔍 1.8× Nitidez';
+      if (activeTrack && hwZoomRange) {
+        const target = zoomed ? Math.min(hwZoomRange.max, Math.max(hwZoomRange.min, 1.8)) : Math.max(hwZoomRange.min, 1);
+        try { await activeTrack.applyConstraints({ advanced: [{ zoom: target }] }); vid.style.transform = ''; return; } catch (e) {}
+      }
+      vid.style.transform = zoomed ? 'scale(1.65)' : '';
+    }
+    zoomBtn.addEventListener('click', e => { e.stopPropagation(); applyZoom(!zoomed); });
+
+    vid.addEventListener('click', async () => {
+      guideEl.classList.add('pulse');
+      setTimeout(() => guideEl.classList.remove('pulse'), 240);
+      if (!activeTrack) return;
+      try {
+        const caps = activeTrack.getCapabilities && activeTrack.getCapabilities();
+        if (caps && caps.focusMode) {
+          if (caps.focusMode.includes('single-shot')) await activeTrack.applyConstraints({ advanced: [{ focusMode: 'single-shot' }] }).catch(() => {});
+          if (caps.focusMode.includes('continuous')) await activeTrack.applyConstraints({ advanced: [{ focusMode: 'continuous' }] }).catch(() => {});
+        }
+      } catch (e) {}
+    });
+
     async function startCamera() {
       overlay.style.display = 'none';
       try {
@@ -1456,22 +1501,28 @@ module.exports = { createApi };
         }
         if (stream) stream.getTracks().forEach(t => t.stop());
         stream = await navigator.mediaDevices.getUserMedia({
-          video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 720 } },
+          video: { facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1080 }, focusMode: 'continuous' },
           audio: false,
         });
         vid.srcObject = stream;
         const track = stream.getVideoTracks()[0];
+        activeTrack = track;
+        hwZoomRange = null;
         try {
           const caps = track.getCapabilities && track.getCapabilities();
           if (caps && caps.focusMode && caps.focusMode.includes('continuous')) {
             await track.applyConstraints({ advanced: [{ focusMode: 'continuous' }] });
           }
+          if (caps && caps.zoom && caps.zoom.max > 1.2) {
+            hwZoomRange = { min: caps.zoom.min || 1, max: caps.zoom.max };
+          }
           if (caps && caps.torch) {
             torchBtn.style.display = 'block';
-            torchBtn.onclick = async () => {
+            torchBtn.onclick = async e => {
+              e.stopPropagation();
               torchOn = !torchOn;
               torchBtn.classList.toggle('on', torchOn);
-              try { await track.applyConstraints({ advanced: [{ torch: torchOn }] }); } catch (e) {}
+              try { await track.applyConstraints({ advanced: [{ torch: torchOn }] }); } catch (e2) {}
             };
           }
         } catch (e) {}
@@ -1801,13 +1852,39 @@ function toast(msg, kind = '', ms = 2200) {
   $('#toasts').appendChild(t); setTimeout(() => t.remove(), ms);
 }
 let beepCtx;
+function ensureAudio() {
+  try {
+    beepCtx = beepCtx || new (window.AudioContext || window.webkitAudioContext)();
+    if (beepCtx.state === 'suspended') beepCtx.resume();
+  } catch (e) {}
+  return beepCtx;
+}
+document.addEventListener('pointerdown', ensureAudio, { passive: true });
+document.addEventListener('keydown', ensureAudio, { passive: true });
+
 function beep(freq = 880, dur = 0.08) {
   try {
-    beepCtx = beepCtx || new AudioContext();
-    const o = beepCtx.createOscillator(), g = beepCtx.createGain();
-    o.frequency.value = freq; g.gain.value = 0.08; o.connect(g); g.connect(beepCtx.destination);
-    o.start(); o.stop(beepCtx.currentTime + dur);
+    const ctx = ensureAudio(); if (!ctx) return;
+    const o = ctx.createOscillator(), g = ctx.createGain();
+    o.frequency.value = freq; g.gain.value = 0.12; o.connect(g); g.connect(ctx.destination);
+    o.start(); o.stop(ctx.currentTime + dur);
   } catch (e) { /* sin audio */ }
+}
+
+function saleChime() {
+  try {
+    const ctx = ensureAudio(); if (!ctx) return;
+    const now = ctx.currentTime;
+    [[880, 0, 0.11], [1318.5, 0.09, 0.22]].forEach(([freq, delay, dur]) => {
+      const o = ctx.createOscillator(), g = ctx.createGain();
+      o.type = 'triangle';
+      o.frequency.setValueAtTime(freq, now + delay);
+      g.gain.setValueAtTime(0.22, now + delay);
+      g.gain.exponentialRampToValueAtTime(0.001, now + delay + dur);
+      o.connect(g); g.connect(ctx.destination);
+      o.start(now + delay); o.stop(now + delay + dur + 0.02);
+    });
+  } catch (e) {}
 }
 
 /** Modal genérico. Devuelve {el, close}. onClose se llama siempre al cerrar. */
@@ -1919,15 +1996,17 @@ $$('[data-ic]').forEach(el => { el.outerHTML = UI_ICON[el.dataset.ic] || ''; });
 applyTheme(THEMES.includes(localStorage.getItem('theme5')) ? localStorage.getItem('theme5') : 'theme-vendify');
 $('#btnTheme').addEventListener('click', () => applyTheme(document.body.classList.contains('theme-dark') ? 'theme-vendify' : 'theme-dark'));
 function confetti() {
-  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-  const c = document.createElement('canvas'); c.id = 'confetti'; c.width = innerWidth; c.height = innerHeight; document.body.appendChild(c);
-  const g = c.getContext('2d'); const cols = ['#13254e', '#fd7c1a', '#8db4f0', '#ffb066', '#3f6fd8'];
-  const ps = Array.from({ length: 110 }, () => ({ x: innerWidth * (0.3 + Math.random() * 0.4), y: innerHeight * 0.55, vx: (Math.random() - .5) * 16, vy: -8 - Math.random() * 13, s: 6 + Math.random() * 8, r: Math.random() * 6, vr: (Math.random() - .5) * .4, c: cols[Math.floor(Math.random() * cols.length)] }));
+  const prev = document.getElementById('confetti'); if (prev) prev.remove();
+  const c = document.createElement('canvas'); c.id = 'confetti'; c.width = innerWidth; c.height = innerHeight;
+  c.style.zIndex = '9999';
+  document.body.appendChild(c);
+  const g = c.getContext('2d'); const cols = ['#fd7c1a', '#8db4f0', '#35d495', '#ffd166', '#3f6fd8', '#ff6b6b'];
+  const ps = Array.from({ length: 120 }, () => ({ x: innerWidth * (0.25 + Math.random() * 0.5), y: innerHeight * 0.58, vx: (Math.random() - .5) * 17, vy: -9 - Math.random() * 14, s: 7 + Math.random() * 8, r: Math.random() * 6, vr: (Math.random() - .5) * .42, c: cols[Math.floor(Math.random() * cols.length)] }));
   let f = 0;
   (function tick() {
     g.clearRect(0, 0, c.width, c.height);
     ps.forEach(p => { p.vy += .45; p.x += p.vx; p.y += p.vy; p.r += p.vr; g.save(); g.translate(p.x, p.y); g.rotate(p.r); g.fillStyle = p.c; g.fillRect(-p.s / 2, -p.s / 4, p.s, p.s / 2); g.restore(); });
-    if (++f < 110) requestAnimationFrame(tick); else c.remove();
+    if (++f < 115) requestAnimationFrame(tick); else c.remove();
   })();
 }
 
@@ -2130,7 +2209,7 @@ async function finishSale(method, paid, m) {
   if (paying) return; paying = true;
   try {
     const sale = await call('sale:create', { items: S.cart.map(l => ({ pid: l.pid, name: l.name, price: l.price, qty: l.qty })), method, paid: paid == null ? '' : paid });
-    m.close(); S.cart = []; renderCart(); beep(1200, .12); confetti();
+    m.close(); S.cart = []; renderCart(); saleChime(); confetti();
     toast(`✔ Venta #${sale.id} · ${money(sale.total)}${method === 'cash' && sale.change ? ' · Vuelto ' + money(sale.change) : ''}`, 'ok', 3500);
     await loadProducts(); renderResults(); $('#search').value = ''; $('#search').focus();
   } catch (e) { toast(e.message, 'err', 4000); } finally { paying = false; }
@@ -2408,9 +2487,9 @@ if (window.native && window.native.onPhoneScan) {
 let relayEs = null, relayTopic = '', relayScans = 0, relayDevice = '';
 
 function makeRelayTopic() {
-  const b = new Uint8Array(12);
+  const b = new Uint8Array(8);
   crypto.getRandomValues(b);
-  return 'vf_' + Array.from(b, x => x.toString(16).padStart(2, '0')).join('');
+  return 'vf_' + Array.from(b, x => x.toString(36)).join('').slice(0, 12);
 }
 
 function stopRelayPhone() {
@@ -2441,13 +2520,11 @@ function ensureRelayPhone() {
     };
     updatePhoneBadge({ running: true, connected: false, scanCount: relayScans });
   }
-  const shop = ($('#shopName') && $('#shopName').textContent.trim()) || 'Vendify';
   const baseUrl = /^https?:/i.test(location.protocol)
     ? new URL('?mobile=1', location.href).href
     : 'https://vendify.vendifyapp.workers.dev/demo?mobile=1';
   const u = new URL(baseUrl);
   u.searchParams.set('s', relayTopic);
-  if (shop && !/^https?:/i.test(location.protocol)) u.searchParams.set('shop', shop);
   return u.href;
 }
 

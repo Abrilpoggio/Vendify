@@ -63,6 +63,16 @@
         const valid = syms.find(s => s.decode());
         if (valid) return { code: valid.decode(), reliable: true };
       }
+      // Recorte central en resolución nativa 1080p: permite leer a 22–30 cm donde el lente del celular enfoca al instante sin verse borroso
+      if (sw >= 1100) {
+        const rx = Math.round(sw * 0.16), ry = Math.round(sh * 0.2), rw = Math.round(sw * 0.68), rh = Math.round(sh * 0.6);
+        const tw = Math.min(960, rw), th = Math.round(rh * (tw / rw));
+        work.width = tw; work.height = th;
+        g.save(); g.filter = 'contrast(2.2) grayscale(1)'; g.drawImage(source, rx, ry, rw, rh, 0, 0, tw, th); g.restore();
+        const syms2 = await window.zbarWasm.scanImageData(g.getImageData(0, 0, tw, th), sc);
+        const valid2 = syms2.find(s => s.decode());
+        if (valid2) return { code: valid2.decode(), reliable: true };
+      }
     }
 
     if (useMl && window.decodeCurvedOrBlurryEan) {
@@ -97,12 +107,16 @@
         .m-pill.off .dot{background:#f59e0b;box-shadow:none}
         .m-cam{position:relative;width:100%;flex:1 1 auto;min-height:260px;max-height:46dvh;background:#060c1f;border-radius:20px;overflow:hidden;border:2px solid #243b70;box-shadow:0 12px 30px rgba(0,0,0,.38);transition:border-color .18s,box-shadow .18s}
         .m-cam.flash{border-color:#22c55e;box-shadow:0 0 0 4px rgba(34,197,94,.32),0 12px 30px rgba(0,0,0,.4)}
-        .m-cam video{width:100%;height:100%;object-fit:cover;display:block}
-        .m-guide{position:absolute;inset:14% 9%;border:2.5px solid rgba(253,124,26,.9);border-radius:16px;box-shadow:0 0 0 999px rgba(6,12,31,.34);pointer-events:none}
+        .m-cam video{width:100%;height:100%;object-fit:cover;display:block;transition:transform .2s ease}
+        .m-guide{position:absolute;inset:14% 9%;border:2.5px solid rgba(253,124,26,.9);border-radius:16px;box-shadow:0 0 0 999px rgba(6,12,31,.34);pointer-events:none;transition:transform .18s}
+        .m-guide.pulse{transform:scale(.96);border-color:#4ade80}
         .m-guide::after{content:'';position:absolute;left:6%;right:6%;top:50%;height:2px;background:linear-gradient(90deg,transparent,#fd7c1a,transparent);box-shadow:0 0 10px #fd7c1a}
-        .m-torch{position:absolute;top:10px;right:10px;background:rgba(11,20,49,.82);color:#fff;border:1px solid rgba(141,180,240,.35);border-radius:99px;padding:8px 14px;font:700 13.5px inherit;cursor:pointer;backdrop-filter:blur(6px)}
-        .m-torch.on{background:#fd7c1a;border-color:#fd7c1a;color:#fff}
-        .m-start{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:20px;text-align:center;background:rgba(8,15,38,.88)}
+        .m-torch,.m-zoom{position:absolute;top:10px;background:rgba(11,20,49,.82);color:#fff;border:1px solid rgba(141,180,240,.35);border-radius:99px;padding:8px 13px;font:700 13px inherit;cursor:pointer;backdrop-filter:blur(6px);z-index:3}
+        .m-torch{right:10px}
+        .m-zoom{left:10px}
+        .m-torch.on,.m-zoom.on{background:#fd7c1a;border-color:#fd7c1a;color:#fff}
+        .m-focus-tip{position:absolute;bottom:8px;left:0;right:0;text-align:center;font-size:12px;font-weight:700;color:rgba(238,243,255,.88);text-shadow:0 1px 4px rgba(0,0,0,.85);pointer-events:none}
+        .m-start{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:20px;text-align:center;background:rgba(8,15,38,.88);z-index:4}
         .m-btn{border:0;border-radius:14px;padding:14px 18px;font:700 16px inherit;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:8px;color:#fff;background:#1a3166;border:1px solid #2c4a8c}
         .m-btn.pri{background:#fd7c1a;border-color:#fd7c1a;color:#fff;box-shadow:0 6px 18px rgba(253,124,26,.32)}
         .m-btn:active{transform:scale(.98)}
@@ -135,8 +149,10 @@
 
         <div class="m-cam" id="mCamBox">
           <video id="mVid" autoplay muted playsinline></video>
-          <div class="m-guide"></div>
+          <div class="m-guide" id="mGuide"></div>
+          <button type="button" class="m-zoom" id="mZoom">🔍 1.8× Nitidez</button>
           <button type="button" class="m-torch" id="mTorch" style="display:none"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px;margin-right:4px"><path d="M13 2.5 5.5 13h5.8L10.5 21.5 18.5 11h-5.8z"/></svg>Luz</button>
+          <div class="m-focus-tip">Alejá 20–25 cm para foco instantáneo · Tocá para enfocar</div>
           <div class="m-start" id="mOverlay" style="display:none">
             <div style="font-weight:700;font-size:15px" id="mOvMsg">Tocá para activar la cámara trasera</div>
             <button type="button" class="m-btn pri" id="mRetryCam">Activar cámara</button>
@@ -272,6 +288,35 @@
       }
     }
 
+    const zoomBtn = document.getElementById('mZoom');
+    const guideEl = document.getElementById('mGuide');
+    let zoomed = false, activeTrack = null, hwZoomRange = null;
+
+    async function applyZoom(on) {
+      zoomed = on;
+      zoomBtn.classList.toggle('on', zoomed);
+      zoomBtn.textContent = zoomed ? '🔍 1.8× Activo' : '🔍 1.8× Nitidez';
+      if (activeTrack && hwZoomRange) {
+        const target = zoomed ? Math.min(hwZoomRange.max, Math.max(hwZoomRange.min, 1.8)) : Math.max(hwZoomRange.min, 1);
+        try { await activeTrack.applyConstraints({ advanced: [{ zoom: target }] }); vid.style.transform = ''; return; } catch (e) {}
+      }
+      vid.style.transform = zoomed ? 'scale(1.65)' : '';
+    }
+    zoomBtn.addEventListener('click', e => { e.stopPropagation(); applyZoom(!zoomed); });
+
+    vid.addEventListener('click', async () => {
+      guideEl.classList.add('pulse');
+      setTimeout(() => guideEl.classList.remove('pulse'), 240);
+      if (!activeTrack) return;
+      try {
+        const caps = activeTrack.getCapabilities && activeTrack.getCapabilities();
+        if (caps && caps.focusMode) {
+          if (caps.focusMode.includes('single-shot')) await activeTrack.applyConstraints({ advanced: [{ focusMode: 'single-shot' }] }).catch(() => {});
+          if (caps.focusMode.includes('continuous')) await activeTrack.applyConstraints({ advanced: [{ focusMode: 'continuous' }] }).catch(() => {});
+        }
+      } catch (e) {}
+    });
+
     async function startCamera() {
       overlay.style.display = 'none';
       try {
@@ -280,22 +325,28 @@
         }
         if (stream) stream.getTracks().forEach(t => t.stop());
         stream = await navigator.mediaDevices.getUserMedia({
-          video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 720 } },
+          video: { facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1080 }, focusMode: 'continuous' },
           audio: false,
         });
         vid.srcObject = stream;
         const track = stream.getVideoTracks()[0];
+        activeTrack = track;
+        hwZoomRange = null;
         try {
           const caps = track.getCapabilities && track.getCapabilities();
           if (caps && caps.focusMode && caps.focusMode.includes('continuous')) {
             await track.applyConstraints({ advanced: [{ focusMode: 'continuous' }] });
           }
+          if (caps && caps.zoom && caps.zoom.max > 1.2) {
+            hwZoomRange = { min: caps.zoom.min || 1, max: caps.zoom.max };
+          }
           if (caps && caps.torch) {
             torchBtn.style.display = 'block';
-            torchBtn.onclick = async () => {
+            torchBtn.onclick = async e => {
+              e.stopPropagation();
               torchOn = !torchOn;
               torchBtn.classList.toggle('on', torchOn);
-              try { await track.applyConstraints({ advanced: [{ torch: torchOn }] }); } catch (e) {}
+              try { await track.applyConstraints({ advanced: [{ torch: torchOn }] }); } catch (e2) {}
             };
           }
         } catch (e) {}
