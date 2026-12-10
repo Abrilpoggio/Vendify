@@ -92,10 +92,66 @@
       gap: 10px;
       margin-top: 14px;
     }
-    .t-tip {
-      margin-top: 10px;
+    .t-guide {
+      margin-top: 16px;
+      background: var(--surface);
+      border: 1.5px solid rgba(253, 124, 26, 0.42);
+      border-radius: 16px;
+      padding: 16px 18px;
+    }
+    .t-guide-head {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      font-weight: 800;
+      font-size: 14.5px;
+      color: var(--text);
+      margin-bottom: 12px;
+    }
+    .t-guide-head svg {
+      flex: 0 0 20px;
+      color: var(--orange);
+    }
+    .t-guide-cards {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+    }
+    .t-gcard {
+      background: var(--bg-soft);
+      border: 1px solid var(--line);
+      border-radius: 13px;
+      padding: 13px 14px;
+      font-size: 13.5px;
+      line-height: 1.55;
+      color: var(--muted);
+    }
+    .t-gcard strong {
+      display: block;
+      color: var(--text);
+      font-size: 14px;
+      margin-bottom: 6px;
+    }
+    .kchip {
+      display: inline-block;
+      background: var(--surface);
+      border: 1px solid var(--line);
+      color: var(--text);
+      font-weight: 700;
+      font-size: 12.5px;
+      padding: 1px 7px;
+      border-radius: 6px;
+      white-space: nowrap;
+    }
+    .t-guide-foot {
+      margin: 11px 0 0;
       font-size: 13px;
       color: var(--muted);
+    }
+    .t-guide-foot a {
+      color: var(--orange);
+      font-weight: 700;
+      text-decoration: underline;
     }
     @media (max-width: 640px) {
       .thanks-card {
@@ -108,10 +164,13 @@
       .t-actions .btn {
         width: 100%;
       }
+      .t-guide-cards {
+        grid-template-columns: 1fr;
+      }
     }
   </style>
 </head>
-<body>
+<body class="dark">
   <header class="site-header">
     <div class="container nav-inner">
       <a href="index.html" class="brand-link">
@@ -139,20 +198,35 @@
         <div class="thanks-steps">
           <div class="t-step">
             <span class="t-num">1</span>
-            <div>
+            <div style="width:100%">
               <h2>Descargá el instalador para Windows</h2>
-              <p>Hacé clic en el botón naranja para bajar <b>Vendify-Kiosco-Setup-1.0.0.exe</b> (Windows 10 / 11 de 64 bits).</p>
+              <p>Hacé clic en el botón naranja para bajar el instalador oficial de Vendify (Windows 10 o Windows 11 de 64 bits).</p>
               <div class="t-actions">
                 <a href="https://github.com/Abrilpoggio/Vendify/releases/download/v1.0.0/Vendify-Kiosco-Setup-1.0.0.2.exe" class="btn btn-orange btn-lg">
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11m0 0-4-4m4 4 4-4"/><path d="M4 18.5v.5a1.5 1.5 0 0 0 1.5 1.5h13a1.5 1.5 0 0 0 1.5-1.5v-.5"/></svg>
                   Descargar Vendify para Windows (.exe)
                 </a>
               </div>
-              <p class="t-tip">
-                <b>¿Te aparece un aviso al descargar o abrir?</b> Es 100% normal en programas nuevos para Windows:<br>
-                • En Edge / Chrome ("no se descarga habitualmente"): pasá el mouse por encima → tocá los <b>tres puntitos (⋯) → Conservar → Mantener de todos modos</b>.<br>
-                • En Windows ("Windows protegió su PC"): tocá <b>Más información → Ejecutar de todas formas</b>.
-              </p>
+
+              <div class="t-guide">
+                <div class="t-guide-head">
+                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><polyline points="9 12 11 14 15 10"/></svg>
+                  <span>Guía rápida si tu navegador o Windows te muestra un aviso (100% normal):</span>
+                </div>
+                <div class="t-guide-cards">
+                  <div class="t-gcard">
+                    <strong>A. Al descargar en Edge o Chrome</strong>
+                    Si arriba a la derecha dice <i>"no se descarga habitualmente"</i>:<br>
+                    Pasá el mouse encima → tocá <span class="kchip">⋯</span> → <span class="kchip">Conservar</span> → <span class="kchip">Mostrar más</span> → <span class="kchip">Mantener de todos modos</span>.
+                  </div>
+                  <div class="t-gcard">
+                    <strong>B. Al abrir el instalador en Windows</strong>
+                    Si aparece un cartel azul que dice <i>"Windows protegió su PC"</i>:<br>
+                    Tocá <span class="kchip">Más información</span> → y luego el botón <span class="kchip">Ejecutar de todas formas</span>.
+                  </div>
+                </div>
+                <p class="t-guide-foot">¿Necesitás que te guiemos paso a paso? <a id="waHelpInstall" href="https://wa.me/5493447543598" target="_blank" rel="noopener">Escribinos por WhatsApp acá</a> y lo instalamos juntos en 1 minuto.</p>
+              </div>
             </div>
           </div>
 
@@ -192,9 +266,12 @@
   <script>
     (function () {
       const saved = localStorage.getItem('vendifyLandingDark');
-      if (saved !== '0') document.body.classList.add('dark');
+      document.body.classList.toggle('dark', saved !== '0');
       const msg = '¡Hola! Acabo de comprar Vendify por Mercado Pago. Mi Código de PC para activar la licencia es: ';
       document.getElementById('waActivateBtn').href = 'https://wa.me/5493447543598?text=' + encodeURIComponent(msg);
+      const helpMsg = '¡Hola! Acabo de comprar Vendify y necesito ayuda rápida para descargarlo / instalarlo en mi Windows.';
+      const helpEl = document.getElementById('waHelpInstall');
+      if (helpEl) helpEl.href = 'https://wa.me/5493447543598?text=' + encodeURIComponent(helpMsg);
     })();
   </script>
 </body>
