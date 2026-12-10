@@ -190,7 +190,7 @@ const PROD_RULES = [
   [/\bpan\b|panad|medialun|factur|criollo|prepizza/, 'bread'],
   [/bolsa/, 'bag'],
   [/hielo|congel|helad/, 'ice'],
-  [/carga|sube|virtual/, 'topup'],
+  [/carga|sube|virtual|servicio/, 'topup'],
   [/galletit|oreo|pepitos|criollit|express|rumba/, 'cookie'],
   [/agua/, 'water'],
   [/cerveza|quilmes|brahma|patagonia|vino|fernet/, 'beer'],
@@ -207,33 +207,27 @@ const PROD_RULES = [
   [/mascot|perro|gato|alimento bal|piedrit/, 'pet'],
   [/almacen|harina|fideo|arroz|aceite|azucar|yerba|cafe|\bte\b|sal\b|salsa|pure|atun|conserv|polenta|lentej|mayones/, 'pantry'],
   [/cuidado|higiene|desodor|jabon|dent|shampoo|repelent|off\b|pañuel|toallit|preserv|ibuprof|curit/, 'care'],
+  [/varios/, 'tag'],
 ];
 
-const ICON_CHOICES = [
-  ['', 'Auto'],
-  ['bread', 'Panadería'],
-  ['candy', 'Golosinas'],
-  ['choco', 'Chocolate'],
-  ['cookie', 'Galletitas'],
-  ['snack', 'Snacks'],
-  ['soda', 'Bebidas'],
-  ['water', 'Agua'],
-  ['juice', 'Jugo'],
-  ['beer', 'Cerveza/Vino'],
-  ['pantry', 'Almacén'],
-  ['dairy', 'Lácteos'],
-  ['produce', 'Verdulería'],
-  ['ice', 'Hielo/Helado'],
-  ['clean', 'Limpieza'],
-  ['care', 'Higiene'],
-  ['stationery', 'Librería'],
-  ['pet', 'Mascotas'],
-  ['topup', 'Carga/Serv.'],
-  ['bag', 'Bolsa'],
-  ['cigar', 'Cigarrillos'],
-  ['flame', 'Encendedor'],
-  ['battery', 'Pilas'],
-  ['tag', 'Oferta/Otro'],
+const QUICK_CATS = [
+  ['Sueltos', '', 'Automático'],
+  ['Panadería', 'bread', 'Panadería'],
+  ['Golosinas', 'candy', 'Golosinas'],
+  ['Galletitas', 'cookie', 'Galletitas'],
+  ['Snacks', 'snack', 'Snacks'],
+  ['Bebidas', 'soda', 'Bebidas'],
+  ['Almacén', 'pantry', 'Almacén'],
+  ['Lácteos y Fiambres', 'dairy', 'Lácteos'],
+  ['Congelados', 'ice', 'Congelados'],
+  ['Verdulería', 'produce', 'Verdulería'],
+  ['Limpieza', 'clean', 'Limpieza'],
+  ['Cuidado Personal', 'care', 'Cuidado Pers.'],
+  ['Librería', 'stationery', 'Librería'],
+  ['Mascotas', 'pet', 'Mascotas'],
+  ['Servicios', 'topup', 'Servicios'],
+  ['Cigarrillos', 'cigar', 'Cigarrillos'],
+  ['Varios', 'tag', 'Varios'],
 ];
 
 function prodIcon(p) {
@@ -243,24 +237,26 @@ function prodIcon(p) {
   return PROD_ICON[hit ? hit[1] : 'item'];
 }
 
-function renderIconPicker(selected = '') {
-  const cur = PROD_ICON[selected] ? selected : '';
-  return `<label class="f">Ícono visual <span style="font-weight:500;color:var(--muted)">(opcional — en Auto se elige solo)</span></label>
-    <input type="hidden" name="icon" value="${cur}">
-    <div class="ic-grid" role="radiogroup" aria-label="Elegir ícono">
-      ${ICON_CHOICES.map(([k, lbl]) => `<button type="button" class="ic-opt ${k === cur ? 'active' : ''}" data-ic-pick="${k}" title="${lbl}">
-        ${k ? `<span class="ic-svg">${PROD_ICON[k]}</span>` : `<span class="ic-auto">${UI_ICON.spark}</span>`}
+function renderQuickCatPicker() {
+  return `<label class="f">Seleccione categoría <span style="font-weight:500;color:var(--muted)">(opcional)</span></label>
+    <input type="hidden" name="category" value="Sueltos">
+    <input type="hidden" name="icon" value="">
+    <div class="ic-grid" role="radiogroup" aria-label="Seleccione categoría">
+      ${QUICK_CATS.map(([cat, ic, lbl], idx) => `<button type="button" class="ic-opt ${idx === 0 ? 'active' : ''}" data-qcat="${cat}" data-qic="${ic}" title="${cat}">
+        ${ic ? `<span class="ic-svg">${PROD_ICON[ic]}</span>` : `<span class="ic-auto">${UI_ICON.spark}</span>`}
         <small>${lbl}</small>
       </button>`).join('')}
     </div>`;
 }
 
-function bindIconPicker(root) {
-  const inp = root.querySelector('[name=icon]');
-  const btns = [...root.querySelectorAll('[data-ic-pick]')];
+function bindQuickCatPicker(root) {
+  const catInp = root.querySelector('[name=category]');
+  const icInp = root.querySelector('[name=icon]');
+  const btns = [...root.querySelectorAll('[data-qcat]')];
   btns.forEach(b => b.addEventListener('click', () => {
     btns.forEach(x => x.classList.remove('active'));
     b.classList.add('active');
-    if (inp) inp.value = b.dataset.icPick || '';
+    if (catInp) catInp.value = b.dataset.qcat || 'Sueltos';
+    if (icInp) icInp.value = b.dataset.qic || '';
   }));
 }

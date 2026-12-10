@@ -134,10 +134,8 @@ function productForm(p = {}, onSaved) {
     <div><label class="f">Precio de venta *</label><input type="number" step="any" min="0" name="price" value="${p.price ?? ''}"></div>
     <div><label class="f">Stock actual (opcional, vacío = sin control)</label><input type="number" step="any" name="stock" value="${p.stock ?? ''}"></div>
     <div><label class="f">Avisar reposición con (opcional, 0 = sin alerta)</label><input type="number" step="any" min="0" name="minStock" value="${p.minStock ?? 0}"></div></div>
-    ${renderIconPicker(p.icon || '')}
     <label class="f"><input type="checkbox" name="quick" ${p.quick ? 'checked' : ''}> Mostrar también en Acceso Rápido de la caja</label>
-    <div class="row"><button type="button" class="btn" data-close>Cancelar</button><button class="btn primary">Guardar</button></div></form>`, { wide: true });
-  bindIconPicker(m.el);
+    <div class="row"><button type="button" class="btn" data-close>Cancelar</button><button class="btn primary">Guardar</button></div></form>`);
   const codeInp = $('[name=code]', m.el), nameInp = $('[name=name]', m.el);
   // Si viene con código pre-cargado enfocamos Nombre; si es nuevo, enfocamos Código para pasar pistola directo
   (p.code || p.id ? nameInp : codeInp).focus();
