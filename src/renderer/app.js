@@ -120,11 +120,11 @@ async function boot() {
     </div>
     <a class="btn ok" href="https://wa.me/5493447543598?text=${waMsg}" target="_blank" rel="noopener" style="width:100%;margin-bottom:8px;justify-content:center">${UI_ICON.chat} Enviar código por WhatsApp</a>
     <p style="margin:0 0 12px;font-size:13px;color:var(--muted);line-height:1.45">
-      WhatsApp: <b>+54 9 3447 543598</b> · Email: <a href="mailto:poggiooabril@gmail.com?subject=${mailSub}&body=${mailBody}" target="_blank" rel="noopener" style="color:var(--accent-t);font-weight:700">poggiooabril@gmail.com</a>
+      WhatsApp: <b>+54 9 3447 543598</b> · Email: <a href="mailto:vendify.desktop.app@gmail.com?subject=${mailSub}&body=${mailBody}" target="_blank" rel="noopener" style="color:var(--accent-t);font-weight:700">vendify.desktop.app@gmail.com</a>
     </p>
     <input id="licKey" placeholder="Pegá tu clave: XXXX-XXXX-XXXX-XXXX" autocomplete="off" maxlength="19" autofocus>
     <div class="err-t" id="licErr"></div>
-    <div class="row" style="margin-top:14px"><button class="btn primary" id="licBtn" style="width:100%;font-size:20px">Activar</button></div>
+    <div class="row" style="margin-top:14px"><button class="btn primary" id="licBtn" style="width:100%;font-size:17px">Activar</button></div>
     <div class="credit">¿Necesitás ayuda? <a href="https://wa.me/5493447543598?text=${waMsg}" target="_blank" rel="noopener">Soporte por WhatsApp</a> · Creado por <a href="https://abrilpoggio.github.io/TheWebLab/" target="_blank" rel="noopener">TheWebLab</a></div></div>`;
   $('#licCopy').addEventListener('click', () => {
     try { navigator.clipboard.writeText(st.machineId); } catch (e) {}

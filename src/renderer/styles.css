@@ -194,12 +194,14 @@ tr.rowlow td{background:var(--tint2)}tr.rowout td{background:rgba(229,56,79,.1)}
 .toast{background:var(--panel2);border:1px solid var(--accent-t);padding:12px 20px;border-radius:14px;font-weight:700;font-size:16px;box-shadow:var(--shadow);animation:toastIn .45s cubic-bezier(.3,1.7,.5,1)}
 @keyframes toastIn{from{opacity:0;transform:translateY(30px) scale(.85)}}
 .toast.err{border-color:var(--bad)}.toast.ok{border-color:var(--ok)}.toast.warn{border-color:var(--warn)}
-#license{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:var(--bg);z-index:100}
-#license .box{width:560px;background:var(--panel);border:1px solid var(--line);border-radius:26px;padding:34px;text-align:center;box-shadow:0 30px 80px rgba(0,0,0,.5);animation:modalIn .5s cubic-bezier(.3,1.5,.5,1)}
-#license .biglogo{width:340px;max-width:100%;background:transparent;display:block;margin:0 auto}
-.mid{font-size:42px;font-weight:800;letter-spacing:.06em;background:var(--panel2);border:1px dashed var(--accent-t);border-radius:14px;padding:14px;margin:14px 0;user-select:all}
-#license input{width:100%;font-size:24px;text-align:center;letter-spacing:.1em;text-transform:uppercase}
-#license .credit{margin-top:18px;font-size:13px;color:var(--muted)}
+#license{position:fixed;inset:0;display:flex;align-items:safe center;justify-content:center;overflow-y:auto;padding:16px;z-index:100;background:radial-gradient(900px 600px at 50% 0%,#1d3a7a 0%,#0b1431 62%);--bg:#0b1431;--panel:#121e44;--panel2:#1a2858;--line:#2a3b75;--text:#eef3ff;--muted:#9fb0dd;--accent:#fd7c1a;--accent-t:#ffa25b;--on-accent:#1a0d00;--ok:#25a86a;--tint1:rgba(141,180,240,.18);--tint2:rgba(253,124,26,.2);--tint3:rgba(255,255,255,.1);color:var(--text)}
+#license .box{width:440px;max-width:100%;margin:auto;background:var(--panel);border:1px solid var(--line);border-radius:22px;padding:22px 26px;text-align:center;box-shadow:0 30px 80px rgba(0,0,0,.55);animation:modalIn .5s cubic-bezier(.3,1.5,.5,1)}
+#license .box p{font-size:14px;margin:6px 0}
+#license .box h2{font-size:20px}
+#license .biglogo{width:170px;max-width:100%;background:transparent;display:block;margin:0 auto}
+.mid{font-size:26px;white-space:nowrap;font-weight:800;letter-spacing:.06em;background:var(--panel2);border:1px dashed var(--accent-t);border-radius:14px;padding:10px 8px;margin:10px 0;user-select:all}
+#license input{width:100%;font-size:17px;text-align:center;letter-spacing:.06em;text-transform:uppercase;padding:10px}
+#license .credit{margin-top:12px;font-size:12px;color:var(--muted)}
 .err-t{color:var(--bad);font-weight:700;min-height:24px;margin-top:8px}
 #confetti{position:fixed;inset:0;pointer-events:none;z-index:300}
 @media (max-width:1500px){.clock{display:none}.shop{display:none}}

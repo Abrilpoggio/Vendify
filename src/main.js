@@ -48,6 +48,7 @@ function createWindow() {
     webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false, sandbox: true },
   });
   if (typeof appIcon !== 'string') win.setIcon(appIcon);
+  win.maximize();
   win.webContents.setWindowOpenHandler(({ url }) => {
     if (/^(https?:\/\/|mailto:)/i.test(url)) shell.openExternal(url);
     return { action: 'deny' };
